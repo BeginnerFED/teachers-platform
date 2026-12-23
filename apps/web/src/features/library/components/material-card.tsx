@@ -1,17 +1,15 @@
 import Link from 'next/link'
 import type { MaterialListItem, MaterialOwner } from '@tp/shared'
-import { counted } from '@/lib/format'
+import { counted, unbroken } from '@/lib/format'
 import type { Messages } from '@/messages'
+import { Poster } from '../stage/poster'
 import { LevelChip } from './level-chip'
 import { MaterialCardMenu } from './material-card-menu'
 
 /**
- * Two rows: what it is called, and one quiet line saying what it is. The card is as tall
- * as that and no taller.
- *
- * The height used to be fixed, which meant emptying the card of everything it did not
- * need just moved the clutter out and left a hole where it had been — three lines of text
- * spread over a box twice their size, which reads worse than the crowded version did.
+ * The place the lesson happens in, what it is called, and one quiet line saying what it is.
+ * The picture is the one the lesson opens with, so a shelf is looked over rather than read:
+ * the hotel is found before its name is.
  */
 export function MaterialCard({
   material,
@@ -37,42 +35,46 @@ export function MaterialCard({
     // happened rather than in a global spinner somewhere else on the page.
     <article
       style={{ animationDelay: `${delayMs}ms` }}
-      className="border-border/60 bg-card hover:bg-muted/40 animate-rise-in group relative flex flex-col gap-3 rounded-2xl border p-4 transition-[background-color,opacity] has-[[data-pending]]:pointer-events-none has-[[data-pending]]:opacity-50 motion-reduce:animate-none"
+      className="border-border/60 bg-card hover:bg-muted/40 animate-rise-in group relative flex flex-col overflow-hidden rounded-2xl border transition-[background-color,opacity] has-[[data-pending]]:pointer-events-none has-[[data-pending]]:opacity-50 motion-reduce:animate-none"
     >
-      <div className="flex items-start justify-between gap-2">
-        {/* The whole card is the link, via the overlay — but the anchor is on the title
+      <Poster world={material.world} lessonId={material.id} />
+
+      <div className="flex flex-1 flex-col gap-3 p-4">
+        <div className="flex items-start justify-between gap-2">
+          {/* The whole card is the link, via the overlay — but the anchor is on the title
             so that what a screen reader announces is the lesson's name. */}
-        <h2 className="text-balance text-[15px] font-medium leading-snug">
-          <Link
-            href={`/library/${material.id}`}
-            className="before:absolute before:inset-0 before:content-['']"
-          >
-            {material.title}
-          </Link>
-        </h2>
+          <h2 className="text-balance text-[15px] font-medium leading-snug">
+            <Link
+              href={`/library/${material.id}`}
+              className="before:absolute before:inset-0 before:content-['']"
+            >
+              {unbroken(material.title)}
+            </Link>
+          </h2>
 
-        <div className="-mr-1 -mt-1 shrink-0">
-          <MaterialCardMenu material={material} recipients={recipients} isAdmin={isAdmin} t={t} />
+          <div className="-mr-1 -mt-1 shrink-0">
+            <MaterialCardMenu material={material} recipients={recipients} isAdmin={isAdmin} t={t} />
+          </div>
         </div>
-      </div>
 
-      <div className="text-muted-foreground flex flex-wrap items-center gap-2 text-xs">
-        <LevelChip level={material.level} />
+        <div className="text-muted-foreground mt-auto flex flex-wrap items-center gap-2 text-xs">
+          <LevelChip level={material.level} />
 
-        <span className="tabular-nums">
-          {counted(material.stepCount, t.library.units.steps, locale)}
-          {/* Estimated from the content, so a card is never silent about how long the
+          <span className="tabular-nums">
+            {counted(material.stepCount, t.library.units.steps, locale)}
+            {/* Estimated from the content, so a card is never silent about how long the
               lesson takes — and never has two figures for it. */}
-          {material.durationMinutes
-            ? ` · ≈ ${material.durationMinutes} ${t.library.card.minutes}`
-            : ''}
-        </span>
-
-        {material.status === 'draft' ? (
-          <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-800 dark:bg-amber-950/50 dark:text-amber-300">
-            {t.library.card.draft}
+            {material.durationMinutes
+              ? ` · ≈ ${material.durationMinutes} ${t.library.card.minutes}`
+              : ''}
           </span>
-        ) : null}
+
+          {material.status === 'draft' ? (
+            <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-800 dark:bg-amber-950/50 dark:text-amber-300">
+              {t.library.card.draft}
+            </span>
+          ) : null}
+        </div>
       </div>
     </article>
   )

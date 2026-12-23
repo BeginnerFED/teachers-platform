@@ -2,7 +2,9 @@
 
 import { useState } from 'react'
 import { Textarea } from '@/components/ui/textarea'
+import { cn } from '@/lib/utils'
 import { ExerciseShell } from '../../blocks/shell'
+import { WordMeter, WRITING } from '../../blocks/writing'
 import { segmentsToText, textToSegments, type EditorProps } from '../block-defaults'
 import { GapText } from '../gap-text'
 import { InlineText, InlineTextarea, SettingNumber, SettingToggle, Settings } from '../inline'
@@ -17,7 +19,7 @@ export function GapFillEditor({ draft, onChange, t }: EditorProps<'gap_fill'>) {
   const [text, setText] = useState(() => segmentsToText(draft.segments))
 
   return (
-    <div className="grid gap-2">
+    <div>
       <Settings>
         <SettingToggle
           label={t.library.editor.fields.caseSensitive}
@@ -27,6 +29,7 @@ export function GapFillEditor({ draft, onChange, t }: EditorProps<'gap_fill'>) {
       </Settings>
 
       <ExerciseShell
+        type="gap_fill"
         label={t.library.blocks.fillGaps}
         prompt={
           <InlineText
@@ -52,24 +55,27 @@ export function GapFillEditor({ draft, onChange, t }: EditorProps<'gap_fill'>) {
 }
 
 export function FreeWritingEditor({ draft, onChange, t }: EditorProps<'free_writing'>) {
+  const { minWords, maxWords } = draft
+
   return (
-    <div className="grid gap-2">
+    <div>
       <Settings>
         <SettingNumber
           label={t.library.editor.fields.minWords}
-          value={draft.minWords}
+          value={minWords}
           min={1}
-          onChange={(minWords) => onChange({ minWords })}
+          onChange={(next) => onChange({ minWords: next })}
         />
         <SettingNumber
           label={t.library.editor.fields.maxWords}
-          value={draft.maxWords}
+          value={maxWords}
           min={1}
-          onChange={(maxWords) => onChange({ maxWords })}
+          onChange={(next) => onChange({ maxWords: next })}
         />
       </Settings>
 
       <ExerciseShell
+        type="free_writing"
         label={t.library.blocks.writing}
         prompt={
           <InlineTextarea
@@ -88,19 +94,26 @@ export function FreeWritingEditor({ draft, onChange, t }: EditorProps<'free_writ
           />
         }
       >
-        {/* The box the student writes into, shown as they will find it. */}
+        {/* The sheet the student writes on, shown as they will find it. */}
         <Textarea
           disabled
           placeholder={t.library.blocks.writingPlaceholder}
-          rows={4}
-          className="resize-none"
+          className={cn(WRITING, 'min-h-[9.2rem] resize-none')}
         />
 
-        <p className="text-muted-foreground mt-2 text-xs tabular-nums">
-          0 {t.library.blocks.words}
-          {draft.minWords !== undefined ? ` · ${t.library.blocks.minWords} ${draft.minWords}` : ''}
-          {draft.maxWords !== undefined ? `–${draft.maxWords}` : ''}
-        </p>
+        <WordMeter words={0} full={minWords ?? maxWords} />
+
+        <div className="text-(--s-muted) mt-2 flex flex-wrap justify-between gap-x-4 gap-y-1 text-sm tabular-nums">
+          <span>0 {t.library.blocks.words}</span>
+          <span>
+            {[
+              minWords !== undefined ? `${t.library.blocks.minWords} ${minWords}` : null,
+              maxWords !== undefined ? `${t.library.blocks.maxWords} ${maxWords}` : null,
+            ]
+              .filter(Boolean)
+              .join(', ')}
+          </span>
+        </div>
       </ExerciseShell>
     </div>
   )

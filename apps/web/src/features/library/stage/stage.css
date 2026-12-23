@@ -1,0 +1,3494 @@
+/*
+ * Inside a lesson. The rest of the product is calm on purpose; a lesson is a place, and
+ * this file is what the place is made of: its light, its surfaces and the way things in it
+ * move. A block takes its colours from the place it is in, so the same exercise belongs to
+ * a hotel in one lesson and to a hair salon in the next.
+ *
+ * `lesson-stage` is the player. `lesson-paper` is the same ground without the picture: the
+ * editor's canvas, which has to look like the lesson it is writing. `stage-poster` is the
+ * picture without the ground.
+ */
+
+/* The order Tailwind gives its layers, said again because this file may arrive first. A
+   utility on an element has to be able to overrule what the stage says about it. */
+@layer theme, base, components, utilities;
+
+@layer components {
+  .lesson-stage,
+  .lesson-paper,
+  .stage-poster {
+    /* The ground everything lies on, the white things on it, and what is written there. */
+    --w-sky: #0c383d;
+    --w-paper: #edf4f2;
+    --w-soft: #e1ecea;
+    --w-line: #cfdfdb;
+    --w-ink: #0f2b2c;
+    --w-muted: #4d6766;
+    /* The dark surface: grammar worth remembering, and games. */
+    --w-deep: #113c3f;
+    --w-deep-soft: #1d5254;
+    --w-on-deep: #f0faf6;
+    --w-deep-muted: #a9cbc6;
+    /* The light in the windows: what is chosen, what is next. */
+    --w-glow: #ffcf5c;
+    --w-glow-soft: #fff0c9;
+    --w-on-glow: #2b1d00;
+
+    --w-right: #0b7a4b;
+    --w-right-soft: #d5f0e0;
+    --w-wrong: #c4321c;
+    --w-wrong-soft: #fde2dc;
+
+    /* The product's own controls, when they are in here. */
+    --ring: var(--w-ink);
+
+    color: var(--w-ink);
+    color-scheme: light;
+  }
+
+  .lesson-stage[data-world='salon'],
+  .lesson-paper[data-world='salon'],
+  .stage-poster[data-world='salon'] {
+    --w-sky: #8c2352;
+    --w-paper: #fbeff2;
+    --w-soft: #f6e1e7;
+    --w-line: #ecccd6;
+    --w-ink: #3b1027;
+    --w-muted: #7c4b60;
+    --w-deep: #57153a;
+    --w-deep-soft: #73264f;
+    --w-on-deep: #fff1f5;
+    --w-deep-muted: #e4b3c6;
+  }
+
+  .lesson-stage[data-world='cafe'],
+  .lesson-paper[data-world='cafe'],
+  .stage-poster[data-world='cafe'] {
+    --w-sky: #1a2a72;
+    --w-paper: #eef2fd;
+    --w-soft: #e0e7fa;
+    --w-line: #cbd6f4;
+    --w-ink: #121f52;
+    --w-muted: #4f5c8c;
+    --w-deep: #1c2f7c;
+    --w-deep-soft: #2d4299;
+    --w-on-deep: #f2f5ff;
+    --w-deep-muted: #b4c1ee;
+  }
+
+  .lesson-stage[data-world='train'],
+  .lesson-paper[data-world='train'],
+  .stage-poster[data-world='train'] {
+    --w-sky: #aadfdc;
+    --w-paper: #eff6ea;
+    --w-soft: #e1eeda;
+    --w-line: #cbdfc2;
+    --w-ink: #17321f;
+    --w-muted: #4f6b56;
+    --w-deep: #1e4b32;
+    --w-deep-soft: #2f6346;
+    --w-on-deep: #f3fbf0;
+    --w-deep-muted: #bbdbc3;
+  }
+
+  .lesson-stage[data-world='office'],
+  .lesson-paper[data-world='office'],
+  .stage-poster[data-world='office'] {
+    --w-sky: #a9d3f0;
+    --w-paper: #eff3f8;
+    --w-soft: #e0e8f2;
+    --w-line: #c9d6e6;
+    --w-ink: #14233f;
+    --w-muted: #51617f;
+    --w-deep: #18294b;
+    --w-deep-soft: #2a3f69;
+    --w-on-deep: #f3f7fd;
+    --w-deep-muted: #b1c2dd;
+  }
+
+  .lesson-stage[data-world='home'],
+  .lesson-paper[data-world='home'],
+  .stage-poster[data-world='home'] {
+    --w-sky: #54305f;
+    --w-paper: #f6f0f8;
+    --w-soft: #ecdff1;
+    --w-line: #dac6e2;
+    --w-ink: #2f1642;
+    --w-muted: #6a5079;
+    --w-deep: #47275e;
+    --w-deep-soft: #5f3b79;
+    --w-on-deep: #faf4fd;
+    --w-deep-muted: #cfb5dc;
+  }
+
+  .lesson-stage[data-world='studio'],
+  .lesson-paper[data-world='studio'],
+  .stage-poster[data-world='studio'] {
+    --w-sky: #2a2336;
+    --w-paper: #fdf4d4;
+    --w-soft: #f8e8b4;
+    --w-line: #ecd48c;
+    --w-ink: #1e1630;
+    --w-muted: #645842;
+    --w-deep: #251b38;
+    --w-deep-soft: #3b2d56;
+    --w-on-deep: #fff8e4;
+    --w-deep-muted: #c9bbdf;
+    --w-glow: #ffc22e;
+    --w-glow-soft: #ffe89f;
+  }
+
+  .lesson-stage[data-world='sea'],
+  .lesson-paper[data-world='sea'],
+  .stage-poster[data-world='sea'] {
+    --w-sky: #ffb98a;
+    --w-paper: #fdefe5;
+    --w-soft: #fae0d0;
+    --w-line: #f0c9b2;
+    --w-ink: #0d2b3e;
+    --w-muted: #5a6370;
+    --w-deep: #0f3a55;
+    --w-deep-soft: #1d5373;
+    --w-on-deep: #fff4ea;
+    --w-deep-muted: #a3cbdd;
+  }
+
+  /* -------------------------------------------------------------------- the stage --- */
+
+  .lesson-stage {
+    --stage-cover: clamp(230px, 46dvh, 540px);
+    --stage-view: clamp(132px, 25dvh, 248px);
+    --stage-eye: calc(var(--stage-view) / 2 - 2px);
+    --stage-out: cubic-bezier(0.23, 1, 0.32, 1);
+    --stage-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+
+    position: relative;
+    /* As tall as the screen leaves room for, however little there is on a page: the way on
+       is then in the same place on every one of them. */
+    display: flex;
+    flex-direction: column;
+    min-height: calc(100dvh - 6.5rem);
+    container-type: inline-size;
+    /* Clipped, not hidden: hidden would make this a scroll box of its own, and the bar at
+     the bottom would stick to it instead of to the screen. */
+    overflow: clip;
+    border-radius: 28px;
+    background: var(--w-paper);
+    font-size: 1rem;
+  }
+
+  .lesson-stage[data-phase='cover'],
+  .lesson-stage[data-phase='finale'] {
+    --stage-view: var(--stage-cover);
+  }
+
+  /* The page a lesson is written on: a lower window on the same place, seen from further
+     off, so that the writing starts near the top of the screen. */
+  .lesson-paper {
+    --stage-cover: 138px;
+    --stage-view: var(--stage-cover);
+    --stage-eye: calc(var(--stage-view) / 2 - 4px);
+    --stage-out: cubic-bezier(0.23, 1, 0.32, 1);
+    --stage-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+
+    position: relative;
+    container-type: inline-size;
+    overflow: clip;
+    border-radius: 28px;
+    background: var(--w-paper);
+    font-size: 1rem;
+  }
+
+  /* The whole screen, and nothing of the page around it. */
+  .lesson-stage[data-wide] {
+    position: fixed;
+    inset: 0;
+    z-index: 45;
+    overflow: hidden auto;
+    border-radius: 0;
+  }
+
+  .stage-top {
+    position: absolute;
+    inset: 0 0 auto;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 14px 16px;
+  }
+
+  /* On a phone the picture leaves room for what the lesson is about. */
+  @media (max-width: 640px) {
+    .lesson-stage {
+      --stage-cover: clamp(200px, 38dvh, 360px);
+    }
+  }
+
+  /* On a small laptop, for the way in. */
+  @media (min-width: 641px) and (max-height: 720px) {
+    .lesson-stage {
+      --stage-cover: clamp(200px, 40dvh, 288px);
+    }
+  }
+
+  /* With the whole screen to itself the poster takes half of it, and more of a tall one. */
+  @media (min-width: 641px) {
+    .lesson-stage[data-wide] {
+      --stage-cover: clamp(200px, 50dvh, 400px);
+    }
+  }
+
+  @media (min-width: 641px) and (min-height: 800px) {
+    .lesson-stage[data-wide] {
+      --stage-cover: clamp(230px, 56dvh, 760px);
+    }
+
+    .lesson-stage[data-wide][data-phase='step'] {
+      --stage-view: clamp(132px, 25dvh, 340px);
+    }
+  }
+
+  /* The sheet the lesson is written on, drawn up over the foot of the picture. */
+  .stage-sheet {
+    position: relative;
+    z-index: 1;
+    flex: 1 0 auto;
+    margin-top: calc(var(--stage-view) - 26px);
+    border-radius: 28px 28px 0 0;
+    background: var(--w-paper);
+  }
+
+  /* On a phone the way in stays under the thumb, however much is said above it. */
+  @container (max-width: 671.98px) {
+    .stage-way-in {
+      position: sticky;
+      bottom: 0;
+      z-index: 2;
+      margin: 0 -16px;
+      padding: 16px 16px 14px;
+      background: linear-gradient(to top, var(--w-paper) 76%, transparent);
+    }
+  }
+
+  .stage-title {
+    font-family: var(--font-stage), var(--font-sans);
+    font-weight: 650;
+    letter-spacing: -0.035em;
+    text-wrap: balance;
+  }
+
+  .stage-type {
+    font-family: var(--font-stage), var(--font-sans);
+    letter-spacing: -0.03em;
+  }
+
+  /* One mark per step along the top of the picture; how much of it is lit is the lesson. */
+  .stage-mark {
+    position: relative;
+    flex: 1;
+    height: 28px;
+    min-width: 0;
+  }
+
+  .stage-mark::before {
+    content: '';
+    position: absolute;
+    inset: 11px 0;
+    border-radius: 99px;
+    background: rgb(255 255 255 / 0.34);
+    transition: background-color 400ms ease;
+  }
+
+  .stage-mark[data-done]::before {
+    background: var(--w-glow);
+  }
+
+  .stage-mark[data-here]::before {
+    background: #fff;
+  }
+
+  button.stage-mark {
+    cursor: pointer;
+    outline: none;
+  }
+
+  button.stage-mark:focus-visible::before {
+    outline: 2px solid #fff;
+    outline-offset: 3px;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    button.stage-mark:not(:disabled):hover::before {
+      background: #fff;
+    }
+  }
+
+  /* ------------------------------------------------------------------- the entrances --- */
+
+  @keyframes stage-dissolve {
+    from {
+      opacity: 0;
+    }
+  }
+
+  @keyframes stage-rise {
+    from {
+      opacity: 0;
+      transform: translate3d(0, 22px, 0);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+
+  @keyframes stage-forward {
+    from {
+      opacity: 0;
+      transform: translate3d(34px, 0, 0);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+
+  @keyframes stage-backward {
+    from {
+      opacity: 0;
+      transform: translate3d(-34px, 0, 0);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+
+  @keyframes stage-pop {
+    0% {
+      opacity: 0;
+      transform: scale(0.9);
+    }
+    60% {
+      opacity: 1;
+      transform: scale(1.04);
+    }
+    100% {
+      transform: none;
+    }
+  }
+
+  @keyframes stage-shake {
+    0%,
+    100% {
+      transform: none;
+    }
+    20%,
+    60% {
+      transform: translateX(-5px);
+    }
+    40%,
+    80% {
+      transform: translateX(5px);
+    }
+  }
+
+  @keyframes stage-peek {
+    from {
+      transform: translateY(100%);
+    }
+    to {
+      transform: none;
+    }
+  }
+
+  .stage-step {
+    animation: stage-forward 460ms var(--stage-out) both;
+  }
+
+  .stage-step[data-direction='backward'] {
+    animation-name: stage-backward;
+  }
+
+  .stage-in {
+    animation: stage-rise 480ms var(--stage-out) both;
+  }
+
+  .stage-pop {
+    animation: stage-pop 360ms var(--stage-out) both;
+  }
+
+  .stage-peek {
+    animation: stage-peek 420ms var(--stage-out) both;
+  }
+
+  [data-tone='wrong'].stage-mark-in {
+    animation: stage-shake 380ms ease-in-out both;
+  }
+
+  [data-tone='correct'].stage-mark-in {
+    animation: stage-pop 360ms var(--stage-out) both;
+  }
+
+  /* ------------------------------------------------------------------ the picture --- */
+
+  /* A unit of the drawing: as big as the page is wide, but no bigger than a short screen can
+     take, so that what is in the picture is still all in it on a small laptop — and never so
+     small that a wide window looks past the edge of the drawing. */
+  .stage-scene {
+    --u: clamp(max(0.66px, 0.08cqw), min(0.125cqw, 0.16dvh), 2.1px);
+
+    position: absolute;
+    inset: 0 0 auto;
+    height: var(--stage-cover);
+    overflow: hidden;
+    background: var(--w-sky);
+    pointer-events: none;
+    user-select: none;
+  }
+
+  /* Places seen from further off need a bigger unit on a phone to be seen at all. */
+  @container (max-width: 671.98px) {
+    .stage-scene[data-world='train'],
+    .stage-scene[data-world='home'],
+    .stage-scene[data-world='salon'],
+    .stage-scene[data-world='cafe'],
+    .stage-scene[data-world='studio'] {
+      --u: 1.08px;
+    }
+
+    /* A window this narrow looks at the wall with the name on it, and at who sits under it. */
+    .lesson-stage .stage-scene[data-world='studio'][data-phase='cover'] {
+      --stage-pan: calc(var(--u) * 161);
+    }
+
+    .lesson-stage .stage-studio-name {
+      font-size: 104px;
+    }
+  }
+
+  /* At the door the name over it hangs under the marks, not behind them. */
+  .lesson-stage .stage-scene[data-door]:is([data-world='hotel'], [data-world='office']) {
+    --stage-eye: max(calc(var(--stage-view) / 2 - 2px), calc(59px + var(--u) * 42));
+  }
+
+  .lesson-paper .stage-scene {
+    --u: 0.86px;
+  }
+
+  .stage-scene[data-world='cafe'] {
+    --bulb-off: #17246a;
+  }
+
+  .stage-scene[data-world='office'] {
+    --bulb-off: #9db9d6;
+  }
+
+  .stage-scene[data-world='home'] {
+    --bulb-off: #6b4f8c;
+  }
+
+  .stage-scene[data-world='studio'] {
+    --bulb-off: #4a3d63;
+  }
+
+  /* A place at a glance: all of it, in a window of any size, for wherever a lesson is named
+     rather than taken. The finished picture and the living one are framed alike, so that one
+     takes over from the other unseen. */
+  .stage-poster {
+    --stage-out: cubic-bezier(0.23, 1, 0.32, 1);
+    --stage-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+
+    position: relative;
+    container-type: size;
+    aspect-ratio: 2;
+    overflow: hidden;
+    background: var(--w-sky);
+  }
+
+  .stage-poster .stage-scene {
+    --u: 0.125cqw;
+    --stage-eye: 50cqh;
+    height: 100%;
+    animation: stage-dissolve 260ms ease both;
+  }
+
+  /* The place is still being fetched: until there is something to lay over it, the finished
+     picture stays. */
+  .stage-poster .stage-scene:empty {
+    visibility: hidden;
+    animation: none;
+  }
+
+  .stage-poster .stage-scene[data-world='salon'] {
+    --stage-eye: 60cqh;
+  }
+
+  .stage-sky {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+
+  .stage-layer {
+    position: absolute;
+    top: 0;
+    left: 50%;
+    width: 0;
+    height: 0;
+    transform-origin: 0 0;
+    transition: transform 1100ms cubic-bezier(0.77, 0, 0.175, 1);
+    will-change: transform;
+  }
+
+  .stage-layer > svg {
+    position: absolute;
+    max-width: none;
+    overflow: visible;
+    transition: opacity 900ms ease;
+  }
+
+  .stage-layer[data-hidden] > svg {
+    opacity: 0;
+  }
+
+  /* Scenery that goes by. The sheet is slid, never what is drawn on it, so it costs a
+     phone nothing to keep it going. */
+  @keyframes stage-roll {
+    to {
+      transform: translate3d(var(--roll), 0, 0);
+    }
+  }
+
+  .stage-roll {
+    animation: stage-roll linear infinite;
+    will-change: transform;
+  }
+
+  .stage-roll:not([data-on]) {
+    animation-play-state: paused;
+  }
+
+  .stage-dawn {
+    transition: opacity 1400ms ease;
+  }
+
+  .stage-moon,
+  .stage-sun {
+    transition:
+      transform 1400ms cubic-bezier(0.77, 0, 0.175, 1),
+      opacity 1400ms ease;
+  }
+
+  .stage-sign {
+    font-family: var(--font-stage), var(--font-sans);
+    font-weight: 800;
+  }
+
+  .stage-room {
+    opacity: 0;
+    transition: opacity 420ms ease;
+  }
+
+  .stage-floor[data-lit] .stage-room {
+    opacity: 1;
+  }
+
+  .stage-letter {
+    fill: #1c4c50;
+    transition: fill 500ms ease;
+  }
+
+  .stage-letter[data-lit] {
+    fill: #fff1c9;
+  }
+
+  .stage-door-left,
+  .stage-door-right {
+    transform-box: fill-box;
+    transition: transform 700ms cubic-bezier(0.77, 0, 0.175, 1);
+  }
+
+  .stage-doors[data-open] .stage-door-left {
+    transform: translateX(-82%);
+  }
+
+  .stage-doors[data-open] .stage-door-right {
+    transform: translateX(82%);
+  }
+
+  /* The lives in the windows. Small, slow and never in step with each other. */
+
+  @keyframes stage-sway {
+    from {
+      transform: rotate(-3.5deg);
+    }
+    to {
+      transform: rotate(3.5deg);
+    }
+  }
+
+  @keyframes stage-pace {
+    0%,
+    100% {
+      transform: translateX(-13px);
+    }
+    50% {
+      transform: translateX(15px);
+    }
+  }
+
+  @keyframes stage-jump {
+    0%,
+    100% {
+      transform: translateY(16px);
+    }
+    50% {
+      transform: translateY(-8px);
+    }
+  }
+
+  @keyframes stage-flicker {
+    0%,
+    100% {
+      opacity: 1;
+    }
+    22% {
+      opacity: 0.72;
+    }
+    40% {
+      opacity: 0.95;
+    }
+    61% {
+      opacity: 0.6;
+    }
+    80% {
+      opacity: 0.88;
+    }
+  }
+
+  @keyframes stage-note {
+    0% {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+    30%,
+    60% {
+      opacity: 1;
+    }
+    100% {
+      opacity: 0;
+      transform: translateY(-12px);
+    }
+  }
+
+  @keyframes stage-rain {
+    from {
+      stroke-dashoffset: 9;
+    }
+    to {
+      stroke-dashoffset: 0;
+    }
+  }
+
+  @keyframes stage-twinkle {
+    0%,
+    100% {
+      opacity: 1;
+    }
+    50% {
+      opacity: 0.25;
+    }
+  }
+
+  .stage-sway,
+  .stage-swing,
+  .stage-wag,
+  .stage-pace,
+  .stage-jump,
+  .stage-lift,
+  .stage-breathe,
+  .stage-note {
+    transform-box: view-box;
+  }
+
+  .stage-sway {
+    transform-origin: 42px 104px;
+    animation: stage-sway 1500ms cubic-bezier(0.45, 0, 0.55, 1) infinite alternate;
+  }
+
+  .stage-swing {
+    transform-origin: 42px 0;
+    animation: stage-sway 2100ms cubic-bezier(0.45, 0, 0.55, 1) infinite alternate;
+  }
+
+  .stage-wag {
+    transform-origin: 56px 100px;
+    animation: stage-sway 1300ms cubic-bezier(0.45, 0, 0.55, 1) infinite alternate;
+  }
+
+  .stage-pace {
+    animation: stage-pace 7s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+  }
+
+  .stage-jump {
+    animation: stage-jump 780ms cubic-bezier(0.3, 0, 0.7, 1) infinite;
+  }
+
+  .stage-lift {
+    animation: stage-jump 2600ms cubic-bezier(0.45, 0, 0.55, 1) infinite;
+  }
+
+  .stage-breathe {
+    transform-origin: 42px 100px;
+    animation: stage-sway 5200ms cubic-bezier(0.45, 0, 0.55, 1) infinite alternate;
+  }
+
+  .stage-flicker {
+    animation: stage-flicker 3400ms linear infinite;
+  }
+
+  .stage-note {
+    animation: stage-note 2800ms ease-out infinite;
+  }
+
+  /* At the tables: a tray that may not make it, a pizza, a song. */
+  .stage-tower,
+  .stage-lean,
+  .stage-squeeze {
+    transform-box: view-box;
+  }
+
+  .stage-tower {
+    transform-origin: 94px 57px;
+    animation: stage-sway 1700ms cubic-bezier(0.45, 0, 0.55, 1) infinite alternate;
+  }
+
+  .stage-lean {
+    transform-origin: 54px 170px;
+    animation: stage-sway 1900ms cubic-bezier(0.45, 0, 0.55, 1) infinite alternate;
+  }
+
+  @keyframes stage-squeeze {
+    from {
+      transform: scaleX(0.86);
+    }
+    to {
+      transform: scaleX(1.1);
+    }
+  }
+
+  .stage-squeeze {
+    transform-origin: 60px 84px;
+    animation: stage-squeeze 950ms cubic-bezier(0.45, 0, 0.55, 1) infinite alternate;
+  }
+
+  .stage-toss {
+    animation: stage-jump 1150ms cubic-bezier(0.3, 0, 0.7, 1) infinite;
+  }
+
+  /* In the chairs. */
+  .stage-snip,
+  .stage-gust {
+    transform-box: fill-box;
+  }
+
+  .stage-snip {
+    transform-origin: 0 50%;
+    animation: stage-snip 700ms cubic-bezier(0.45, 0, 0.55, 1) infinite alternate;
+  }
+
+  @keyframes stage-snip {
+    from {
+      transform: rotate(-9deg);
+    }
+    to {
+      transform: rotate(9deg) translateX(3px);
+    }
+  }
+
+  .stage-gust {
+    transform-origin: 100% 50%;
+    animation: stage-gust 520ms cubic-bezier(0.45, 0, 0.55, 1) infinite alternate;
+  }
+
+  @keyframes stage-gust {
+    from {
+      transform: rotate(-3deg) scaleX(0.97);
+    }
+    to {
+      transform: rotate(4deg) scaleX(1.03);
+    }
+  }
+
+  .stage-tail {
+    transform-box: fill-box;
+    transform-origin: 0 100%;
+    animation: stage-sway 1500ms cubic-bezier(0.45, 0, 0.55, 1) infinite alternate;
+  }
+
+  @keyframes stage-firework {
+    0% {
+      opacity: 0;
+      transform: scale(0.35);
+    }
+    12% {
+      opacity: 1;
+    }
+    55% {
+      opacity: 1;
+      transform: scale(1);
+    }
+    80%,
+    100% {
+      opacity: 0;
+      transform: scale(1.08);
+    }
+  }
+
+  .stage-firework {
+    animation: stage-firework 2600ms cubic-bezier(0.23, 1, 0.32, 1) infinite both;
+  }
+
+  /* Out of doors. */
+  .stage-waving,
+  .stage-afloat {
+    transform-box: fill-box;
+  }
+
+  .stage-waving {
+    transform-origin: 0 100%;
+    animation: stage-waving 620ms cubic-bezier(0.45, 0, 0.55, 1) infinite alternate;
+  }
+
+  @keyframes stage-waving {
+    from {
+      transform: rotate(-16deg);
+    }
+    to {
+      transform: rotate(14deg);
+    }
+  }
+
+  .stage-afloat {
+    transform-origin: 50% 100%;
+    animation: stage-sway 3200ms cubic-bezier(0.45, 0, 0.55, 1) infinite alternate;
+  }
+
+  .stage-hop {
+    animation: stage-hop 720ms cubic-bezier(0.3, 0, 0.7, 1) infinite alternate;
+  }
+
+  @keyframes stage-hop {
+    from {
+      transform: none;
+    }
+    to {
+      transform: translateY(-26px);
+    }
+  }
+
+  .stage-rain {
+    stroke-dasharray: 5 4;
+    animation: stage-rain 500ms linear infinite;
+  }
+
+  .stage-twinkle {
+    animation: stage-twinkle 4200ms ease-in-out infinite;
+  }
+
+  /* A floor nobody is looking at does not spend the battery. */
+  .stage-floor[data-still] *,
+  .stage-floor:not([data-lit]) .stage-room * {
+    animation-play-state: paused;
+  }
+
+  .stage-window[data-awake] .stage-room {
+    opacity: 1;
+  }
+
+  /* Round a mirror or along a string, one after another. */
+  .stage-bulb {
+    fill: var(--bulb-off, #7d2a55);
+    transition: fill 240ms ease;
+  }
+
+  .stage-floor[data-lit] .stage-bulb {
+    fill: #fff3c4;
+  }
+
+  /* The great light, and whoever sees it from the other side of the bay. */
+  .stage-lamp {
+    opacity: 0;
+    transition: opacity 700ms ease 900ms;
+  }
+
+  .stage-lamp[data-on] {
+    opacity: 1;
+  }
+
+  @keyframes stage-beam {
+    from {
+      transform: scaleX(1);
+    }
+    to {
+      transform: scaleX(-1);
+    }
+  }
+
+  .stage-beam {
+    animation: stage-beam 4500ms cubic-bezier(0.45, 0, 0.55, 1) infinite alternate;
+  }
+
+  .stage-lamp:not([data-on]) .stage-beam,
+  .stage-far-lamp:not([data-on]) {
+    animation-play-state: paused;
+  }
+
+  @keyframes stage-far-lamp {
+    0%,
+    8%,
+    16%,
+    24%,
+    32%,
+    100% {
+      opacity: 0;
+    }
+    4%,
+    20%,
+    36% {
+      opacity: 1;
+    }
+    44% {
+      opacity: 0;
+    }
+  }
+
+  .stage-far-lamp {
+    opacity: 0;
+  }
+
+  .stage-far-lamp[data-on] {
+    animation: stage-far-lamp 5200ms linear 2200ms infinite;
+  }
+
+  /* Over the door of a studio. */
+  .stage-on-air {
+    fill: #5d2420;
+    transition: fill 200ms ease 300ms;
+  }
+
+  .stage-floor[data-lit] .stage-on-air {
+    fill: #ff4b3a;
+  }
+
+  /* The lift comes up a moment after the camera has set off, and gets there with it. */
+  .stage-lift-cabin {
+    transition: transform 1250ms cubic-bezier(0.77, 0, 0.175, 1) 90ms;
+  }
+
+  .stage-aboard {
+    opacity: 0;
+    transition: opacity 260ms ease;
+  }
+
+  .stage-aboard[data-in] {
+    opacity: 1;
+  }
+
+  .stage-hand {
+    transform-origin: 0 -216px;
+    transition: transform 1400ms cubic-bezier(0.77, 0, 0.175, 1);
+  }
+
+  .stage-shake-hands {
+    animation: stage-pump 460ms cubic-bezier(0.45, 0, 0.55, 1) infinite alternate;
+  }
+
+  @keyframes stage-pump {
+    from {
+      transform: translateY(-1.5px);
+    }
+    to {
+      transform: translateY(2.5px);
+    }
+  }
+
+  /* Whatever brought somebody here, once they are here. */
+  .stage-leaves {
+    transition: transform 1500ms cubic-bezier(0.77, 0, 0.175, 1);
+  }
+
+  .stage-leaves[data-gone] {
+    transform: translateX(-1300px);
+  }
+
+  @keyframes stage-puff {
+    0% {
+      opacity: 0;
+      transform: translate(0, 6px) scale(0.6);
+    }
+    25% {
+      opacity: 1;
+    }
+    100% {
+      opacity: 0;
+      transform: translate(20px, -54px) scale(1.7);
+    }
+  }
+
+  .stage-puff {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: stage-puff 4800ms linear infinite;
+  }
+
+  .stage-swinging {
+    transform-box: view-box;
+    transform-origin: 92px -134px;
+    animation: stage-sway 1500ms cubic-bezier(0.45, 0, 0.55, 1) infinite alternate;
+  }
+
+  .stage-arrives {
+    opacity: 0;
+    transform: translateX(-220px);
+    transition:
+      opacity 300ms ease,
+      transform 900ms cubic-bezier(0.77, 0, 0.175, 1);
+  }
+
+  .stage-arrives[data-in] {
+    opacity: 1;
+    transform: none;
+  }
+
+  .stage-floor:not([data-lit]) .stage-window[data-awake] .stage-room * {
+    animation-play-state: running;
+  }
+
+  /* ------------------------------------------------------------------- the people --- */
+
+  @keyframes stage-blink {
+    0%,
+    94%,
+    100% {
+      transform: scaleY(1);
+    }
+    97% {
+      transform: scaleY(0.08);
+    }
+  }
+
+  @keyframes stage-talk {
+    0%,
+    100% {
+      transform: scaleY(0.55);
+    }
+    30% {
+      transform: scaleY(1.25);
+    }
+    60% {
+      transform: scaleY(0.8);
+    }
+  }
+
+  @keyframes stage-nod {
+    0%,
+    100% {
+      transform: none;
+    }
+    40% {
+      transform: translateY(1.5px) rotate(-1.4deg);
+    }
+    75% {
+      transform: translateY(-1px) rotate(1.2deg);
+    }
+  }
+
+  .stage-blink {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: stage-blink 5.2s linear infinite;
+  }
+
+  .stage-mouth,
+  .stage-head {
+    transform-box: fill-box;
+    transform-origin: center;
+  }
+
+  .stage-face[data-speaking] .stage-mouth {
+    animation: stage-talk 280ms ease-in-out infinite;
+  }
+
+  .stage-face[data-speaking] .stage-head {
+    animation: stage-nod 1100ms ease-in-out infinite;
+  }
+
+  /* ------------------------------------------------------------------ the surfaces --- */
+
+  /*
+ * What a thing is written on decides the colours of what is written: a row, a note, a
+ * listen button all ask the surface under them rather than knowing where they are.
+ */
+  .lesson-stage,
+  .lesson-paper {
+    --s-ink: var(--w-ink);
+    --s-muted: var(--w-muted);
+    --s-soft: var(--w-soft);
+    --s-line: var(--w-line);
+  }
+
+  .on-deep {
+    --s-ink: var(--w-on-deep);
+    --s-muted: var(--w-deep-muted);
+    --s-soft: var(--w-deep-soft);
+    --s-line: color-mix(in oklch, var(--w-on-deep) 20%, transparent);
+
+    color: var(--s-ink);
+    background: var(--w-deep);
+  }
+
+  .on-glow {
+    --s-ink: var(--w-on-glow);
+    --s-muted: #6b4d0c;
+    --s-soft: #ffe096;
+    --s-line: #e9b73a;
+
+    color: var(--s-ink);
+    background: var(--w-glow);
+  }
+
+  .on-alarm {
+    --s-ink: #5c1608;
+    --s-muted: #8c3a26;
+    --s-soft: #ffc9b8;
+    --s-line: #f3a892;
+
+    color: var(--s-ink);
+    background: #ffdccf;
+  }
+
+  .on-card {
+    background: #fff;
+  }
+
+  .on-soft {
+    --s-soft: #fff;
+
+    background: var(--w-soft);
+  }
+
+  /* ------------------------------------------------------------------ what is said --- */
+
+  .stage-say {
+    display: inline-grid;
+    flex-shrink: 0;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    border-radius: 99px;
+    color: var(--s-ink);
+    background: var(--s-soft);
+    outline: none;
+    transition:
+      background-color 160ms ease,
+      color 160ms ease,
+      transform 140ms var(--stage-out, ease-out);
+  }
+
+  .stage-say:active {
+    transform: scale(0.93);
+  }
+
+  .stage-say:focus-visible {
+    box-shadow: 0 0 0 3px color-mix(in oklch, var(--w-glow) 70%, transparent);
+  }
+
+  .stage-say[aria-pressed='true'] {
+    color: var(--w-on-glow);
+    background: var(--w-glow);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .stage-say:hover {
+      color: var(--w-on-glow);
+      background: var(--w-glow);
+    }
+  }
+
+  @keyframes stage-wave {
+    0%,
+    100% {
+      transform: scaleY(0.35);
+    }
+    50% {
+      transform: scaleY(1);
+    }
+  }
+
+  .stage-wave {
+    display: flex;
+    gap: 2.5px;
+    height: 14px;
+  }
+
+  .stage-wave i {
+    width: 3px;
+    border-radius: 2px;
+    background: currentColor;
+    animation: stage-wave 620ms ease-in-out infinite;
+  }
+
+  .stage-wave i:nth-child(2) {
+    animation-delay: 140ms;
+  }
+
+  .stage-wave i:nth-child(3) {
+    animation-delay: 280ms;
+  }
+
+  .stage-row {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 12px 14px;
+    border-radius: 18px;
+    background: color-mix(in oklch, #fff 78%, transparent);
+  }
+
+  .on-deep .stage-row,
+  .on-glow .stage-row,
+  .on-alarm .stage-row {
+    background: var(--s-soft);
+  }
+
+  .on-card .stage-row {
+    background: var(--w-paper);
+  }
+
+  .stage-count {
+    display: grid;
+    flex-shrink: 0;
+    place-items: center;
+    width: 30px;
+    height: 30px;
+    border-radius: 11px;
+    font-family: var(--font-stage), var(--font-sans);
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--w-on-glow);
+    background: var(--w-glow);
+  }
+
+  .on-glow .stage-count {
+    color: var(--w-glow);
+    background: var(--w-on-glow);
+  }
+
+  .stage-pair {
+    display: grid;
+    gap: 2px 20px;
+    padding: 10px 0;
+    border-top: 1px solid var(--s-line);
+  }
+
+  .stage-pair:first-child {
+    border-top: 0;
+    padding-top: 0;
+  }
+
+  .stage-pair:last-child {
+    padding-bottom: 0;
+  }
+
+  @container (min-width: 560px) {
+    .stage-pair {
+      grid-template-columns: minmax(0, 11fr) minmax(0, 13fr);
+    }
+  }
+
+  .stage-change {
+    padding: 14px 16px;
+    border-radius: 18px;
+    background: var(--s-soft);
+  }
+
+  .stage-bubble {
+    padding: 11px 16px;
+    border-radius: 20px;
+    font-size: 1.0625rem;
+    line-height: 1.5;
+    background: var(--w-soft);
+    transition:
+      background-color 200ms ease,
+      color 200ms ease;
+  }
+
+  .stage-bubble[data-side='left'] {
+    border-bottom-left-radius: 6px;
+  }
+
+  .stage-bubble[data-side='right'] {
+    border-bottom-right-radius: 6px;
+    color: var(--w-on-deep);
+    background: var(--w-deep);
+  }
+
+  .on-deep .stage-bubble[data-side='left'] {
+    color: var(--w-ink);
+    background: #fff;
+  }
+
+  .on-deep .stage-bubble[data-side='right'] {
+    background: var(--w-deep-soft);
+  }
+
+  .stage-bubble[data-on],
+  .on-deep .stage-bubble[data-on] {
+    color: var(--w-on-glow);
+    background: var(--w-glow);
+  }
+
+  .stage-sentence {
+    padding: 0.12em 0;
+    border-radius: 5px;
+    box-decoration-break: clone;
+    -webkit-box-decoration-break: clone;
+    transition: background-color 180ms ease;
+  }
+
+  .stage-sentence[data-on] {
+    background: var(--w-glow);
+  }
+
+  .stage-card {
+    padding: 20px;
+    border-radius: 26px;
+  }
+
+  @container (min-width: 620px) {
+    .stage-card {
+      padding: 28px;
+    }
+  }
+
+  .stage-prompt {
+    font-size: 1.1875rem;
+    line-height: 1.4;
+    letter-spacing: -0.012em;
+  }
+
+  .stage-emblem {
+    display: grid;
+    flex-shrink: 0;
+    place-items: center;
+    width: 38px;
+    height: 38px;
+    border-radius: 13px;
+    color: var(--w-on-glow);
+    background: var(--w-glow);
+  }
+
+  /* A situation card: numbered on its corner, like something out of a box. */
+  .stage-dealt {
+    position: relative;
+    height: 100%;
+    padding: 20px 20px 20px 74px;
+    overflow: hidden;
+    border-radius: 24px;
+    background: #fff;
+  }
+
+  .stage-dealt-number {
+    position: absolute;
+    inset: 0 auto 0 0;
+    display: grid;
+    place-items: start center;
+    width: 56px;
+    padding-top: 18px;
+    font-family: var(--font-stage), var(--font-sans);
+    font-size: 22px;
+    font-weight: 800;
+    color: var(--w-glow);
+    background: var(--w-deep);
+  }
+
+  /* ------------------------------------------------------------- what can be tapped --- */
+
+  .stage-tile {
+    border-radius: 16px;
+    color: var(--w-ink);
+    background: var(--w-paper);
+    box-shadow: inset 0 0 0 1.5px var(--w-line);
+    outline: none;
+    transition:
+      color 180ms ease,
+      background-color 180ms ease,
+      box-shadow 180ms ease,
+      opacity 180ms ease,
+      transform 160ms cubic-bezier(0.23, 1, 0.32, 1);
+  }
+
+  .stage-tile.is-chosen {
+    color: var(--w-on-glow);
+    background: var(--w-glow);
+    box-shadow: inset 0 0 0 1.5px var(--w-glow);
+  }
+
+  .stage-tile.is-correct {
+    background: var(--w-right-soft);
+    box-shadow: inset 0 0 0 2px var(--w-right);
+  }
+
+  .stage-tile.is-wrong {
+    background: var(--w-wrong-soft);
+    box-shadow: inset 0 0 0 2px var(--w-wrong);
+  }
+
+  .stage-tile:focus-visible,
+  .stage-tile:has(:focus-visible:not(textarea)) {
+    box-shadow:
+      inset 0 0 0 2px var(--w-ink),
+      0 0 0 3px color-mix(in oklch, var(--w-glow) 70%, transparent);
+  }
+
+  button.stage-tile:not(:disabled):active,
+  label.stage-tile:not([data-disabled]):active {
+    transform: scale(0.98);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    button.stage-tile:not(:disabled, .is-chosen, .is-correct, .is-wrong):hover,
+    label.stage-tile:not([data-disabled], .is-chosen, .is-correct, .is-wrong):hover {
+      background: #fff;
+      box-shadow: inset 0 0 0 2px var(--w-ink);
+    }
+  }
+
+  /* The letter in front of an answer, as on a quiz show's buttons. */
+  .stage-key {
+    display: grid;
+    flex-shrink: 0;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    border-radius: 11px;
+    font-family: var(--font-stage), var(--font-sans);
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--w-ink);
+    background: #fff;
+    transition:
+      color 180ms ease,
+      background-color 180ms ease;
+  }
+
+  .is-chosen .stage-key {
+    color: var(--w-glow);
+    background: var(--w-on-glow);
+  }
+
+  .is-correct .stage-key {
+    color: #fff;
+    background: var(--w-right);
+  }
+
+  .is-wrong .stage-key {
+    color: #fff;
+    background: var(--w-wrong);
+  }
+
+  /* Something you could pick up: a word, a letter, a card. It has an edge to hold it by,
+   and goes down when it is pressed. */
+  .stage-piece {
+    border-radius: 14px;
+    color: var(--w-ink);
+    background: #fff;
+    box-shadow:
+      inset 0 0 0 1.5px var(--w-line),
+      0 3px 0 var(--w-line);
+    outline: none;
+    transition:
+      color 180ms ease,
+      background-color 180ms ease,
+      box-shadow 140ms ease,
+      transform 140ms cubic-bezier(0.23, 1, 0.32, 1);
+  }
+
+  button.stage-piece:not(:disabled):active {
+    transform: translateY(3px);
+    box-shadow:
+      inset 0 0 0 1.5px var(--w-line),
+      0 0 0 var(--w-line);
+  }
+
+  .stage-piece:focus-visible {
+    box-shadow:
+      inset 0 0 0 2px var(--w-ink),
+      0 3px 0 var(--w-line),
+      0 0 0 4px color-mix(in oklch, var(--w-glow) 70%, transparent);
+  }
+
+  .stage-piece.is-chosen {
+    color: var(--w-on-glow);
+    background: var(--w-glow);
+    box-shadow:
+      inset 0 0 0 1.5px #e3ad2a,
+      0 3px 0 #d79f1c;
+  }
+
+  .stage-piece.is-correct {
+    color: #06301d;
+    background: var(--w-right-soft);
+    box-shadow:
+      inset 0 0 0 2px var(--w-right),
+      0 3px 0 var(--w-right);
+  }
+
+  .stage-piece.is-wrong {
+    color: #4f1206;
+    background: var(--w-wrong-soft);
+    box-shadow:
+      inset 0 0 0 2px var(--w-wrong),
+      0 3px 0 var(--w-wrong);
+  }
+
+  .stage-piece.is-gone {
+    color: transparent;
+    background: transparent;
+    box-shadow: inset 0 0 0 1.5px var(--s-line);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    button.stage-piece:not(:disabled, .is-chosen, .is-correct, .is-wrong, .is-gone):hover {
+      background: var(--w-glow-soft);
+    }
+  }
+
+  /* Where pieces go. */
+  .stage-slot {
+    border-radius: 18px;
+    background: var(--s-soft);
+    box-shadow: inset 0 0 0 1.5px transparent;
+    transition:
+      background-color 200ms ease,
+      box-shadow 200ms ease;
+  }
+
+  .stage-slot.is-correct {
+    background: var(--w-right-soft);
+    box-shadow: inset 0 0 0 2px var(--w-right);
+  }
+
+  .stage-slot.is-wrong {
+    background: var(--w-wrong-soft);
+    box-shadow: inset 0 0 0 2px var(--w-wrong);
+  }
+
+  /* ---------------------------------------------------------------- what is always there --- */
+
+  /* The marks lie on a strip of their own: a picture may be night or noon behind them. */
+  .stage-marks {
+    height: 36px;
+    padding: 0 14px;
+    border-radius: 99px;
+    background: rgb(8 28 30 / 0.45);
+    transition: opacity 420ms ease 380ms;
+  }
+
+  /* The cover is a poster, and there is nothing to mark on it yet: they come in with the
+     first page. */
+  .lesson-stage[data-phase='cover'] .stage-marks {
+    visibility: hidden;
+    opacity: 0;
+    transition: none;
+  }
+
+  .stage-counter {
+    flex-shrink: 0;
+    font-family: var(--font-stage), var(--font-sans);
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 24px;
+    font-variant-numeric: tabular-nums;
+    color: #fff;
+  }
+
+  .stage-bar {
+    position: sticky;
+    bottom: 0;
+    z-index: 5;
+    background: #fff;
+    box-shadow: 0 -1px 0 var(--w-line);
+    transition:
+      background-color 260ms ease,
+      color 260ms ease;
+  }
+
+  .stage-bar[data-verdict='right'] {
+    color: #06301d;
+    background: #bfe9cf;
+    box-shadow: none;
+  }
+
+  .stage-bar[data-verdict='nearly'] {
+    color: var(--w-on-glow);
+    background: var(--w-glow);
+    box-shadow: none;
+  }
+
+  /* It sits on the edge of the bar, and comes up from behind it. */
+  .stage-cat {
+    position: absolute;
+    right: 14px;
+    bottom: 100%;
+    height: 46px;
+    overflow: hidden;
+    pointer-events: none;
+  }
+
+  @container (min-width: 620px) {
+    .stage-cat {
+      right: auto;
+      left: max(16px, calc(50cqw - 31rem));
+      height: 58px;
+    }
+  }
+
+  .stage-party {
+    position: fixed;
+    inset: 0;
+    z-index: 30;
+    pointer-events: none;
+  }
+
+  @keyframes stage-tilt {
+    0%,
+    55%,
+    100% {
+      transform: rotate(0);
+    }
+    65%,
+    90% {
+      transform: rotate(9deg);
+    }
+  }
+
+  .stage-tilt {
+    transform-box: view-box;
+    transform-origin: 47px 56px;
+    animation: stage-tilt 4.6s ease-in-out infinite;
+  }
+
+  /* The cover becomes the first page: the sheet comes up over the picture and stays. */
+  @keyframes stage-draw {
+    from {
+      transform: translate3d(0, calc(var(--stage-cover) - var(--stage-view)), 0);
+    }
+    to {
+      transform: none;
+    }
+  }
+
+  .stage-sheet[data-drawn][data-phase='step'] {
+    animation: stage-draw 640ms var(--stage-drawer) both;
+  }
+
+  /* ------------------------------------------------------------- a colour each --- */
+
+  .lesson-stage,
+  .lesson-paper {
+    --hue-1: #e2523a;
+    --hue-2: #12807a;
+    --hue-3: #cf8a0c;
+    --hue-4: #7b52c7;
+    --hue-5: #2c74d6;
+    --hue-6: #d23f7c;
+    --hue-7: #4a9432;
+    --hue-8: #9b5a31;
+
+    --tint-1: #ff9480;
+    --tint-2: #74dcbb;
+    --tint-3: #ffcf5c;
+    --tint-4: #c4a9ff;
+    --tint-5: #8fc6ff;
+    --tint-6: #ffa3c7;
+    --tint-7: #aede83;
+    --tint-8: #e3b58f;
+  }
+
+  /* One answer on a quiz show's board. */
+  .stage-answer {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    min-height: 70px;
+    padding: 12px 18px 12px 14px;
+    border-radius: 20px;
+    font-size: 1.125rem;
+    font-weight: 600;
+    line-height: 1.3;
+    text-align: left;
+    color: #16211f;
+    background: var(--tint);
+    box-shadow: 0 5px 0 color-mix(in oklch, var(--tint) 68%, black);
+    outline: none;
+    cursor: pointer;
+    transition:
+      background-color 160ms ease,
+      box-shadow 140ms ease,
+      transform 140ms cubic-bezier(0.23, 1, 0.32, 1);
+  }
+
+  .stage-answer .stage-key {
+    color: #16211f;
+    background: rgb(255 255 255 / 0.62);
+  }
+
+  .stage-answer.is-correct .stage-key {
+    color: #fff;
+    background: var(--w-right);
+  }
+
+  button.stage-answer:active {
+    transform: translateY(5px);
+    box-shadow: 0 0 0 color-mix(in oklch, var(--tint) 68%, black);
+  }
+
+  .stage-answer:focus-visible {
+    box-shadow:
+      0 5px 0 color-mix(in oklch, var(--tint) 68%, black),
+      0 0 0 4px #fff;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    button.stage-answer:hover {
+      background: color-mix(in oklch, var(--tint) 76%, white);
+    }
+  }
+
+  /* ---------------------------------------------------------------- against the clock --- */
+
+  .stage-ring {
+    position: relative;
+    display: inline-grid;
+    flex-shrink: 0;
+    place-items: center;
+    width: 72px;
+    height: 72px;
+  }
+
+  .stage-ring svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    transform: rotate(-90deg);
+  }
+
+  .stage-ring circle {
+    fill: none;
+    stroke-width: 6;
+  }
+
+  .stage-ring-rail {
+    stroke: var(--s-soft);
+  }
+
+  .stage-ring-hand {
+    stroke: var(--w-glow);
+    stroke-linecap: round;
+    transition:
+      stroke-dashoffset 1s linear,
+      stroke 200ms ease;
+  }
+
+  .stage-ring-count {
+    font-family: var(--font-stage), var(--font-sans);
+    font-size: 22px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .stage-ring[data-hurry] .stage-ring-hand {
+    stroke: #ff7a5c;
+  }
+
+  .stage-ring[data-hurry] .stage-ring-count {
+    color: #ffa48d;
+    animation: stage-pop 300ms var(--stage-out) both;
+  }
+
+  .stage-pip {
+    flex: 1;
+    max-width: 34px;
+    height: 6px;
+    border-radius: 99px;
+    background: var(--s-soft);
+    transition: background-color 240ms ease;
+  }
+
+  .stage-pip[data-done] {
+    background: var(--s-muted);
+  }
+
+  .stage-pip[data-here] {
+    background: var(--w-glow);
+  }
+
+  /* --------------------------------------------------------------------- decks of cards --- */
+
+  .stage-under {
+    position: absolute;
+    inset: 0;
+    border-radius: 24px;
+    background: color-mix(in oklch, var(--under, var(--w-deep)) 52%, white);
+    transform: translateY(12px) scale(0.955);
+  }
+
+  .stage-under[data-depth='2'] {
+    background: color-mix(in oklch, var(--under, var(--w-deep)) 26%, white);
+    transform: translateY(23px) scale(0.91);
+  }
+
+  .stage-claim {
+    --s-muted: var(--w-deep-muted);
+
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    min-height: 172px;
+    padding: 26px 24px;
+    border-radius: 24px;
+    text-align: center;
+    color: var(--w-on-deep);
+    background: var(--w-deep);
+  }
+
+  @keyframes stage-claim-up {
+    from {
+      transform: translateY(12px) scale(0.955);
+    }
+    to {
+      transform: none;
+    }
+  }
+
+  .stage-claim-up {
+    animation: stage-claim-up 320ms var(--stage-out) both;
+  }
+
+  @keyframes stage-throw-left {
+    45% {
+      opacity: 1;
+    }
+    to {
+      opacity: 0;
+      transform: translate3d(-58%, 30%, 0) rotate(-15deg);
+    }
+  }
+
+  @keyframes stage-throw-right {
+    45% {
+      opacity: 1;
+    }
+    to {
+      opacity: 0;
+      transform: translate3d(58%, 30%, 0) rotate(15deg);
+    }
+  }
+
+  .stage-thrown {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    pointer-events: none;
+    animation: stage-throw-left 440ms cubic-bezier(0.33, 0.6, 0.4, 1) both;
+  }
+
+  .stage-thrown[data-side='right'] {
+    animation-name: stage-throw-right;
+  }
+
+  .stage-dot {
+    display: grid;
+    flex-shrink: 0;
+    place-items: center;
+    width: 26px;
+    height: 26px;
+    border-radius: 99px;
+    color: #fff;
+    background: var(--hue);
+  }
+
+  .stage-dot svg {
+    width: 14px;
+    height: 14px;
+  }
+
+  .stage-switch {
+    padding: 3px;
+    border-radius: 99px;
+    background: #fff;
+  }
+
+  .stage-switch label {
+    position: relative;
+    padding: 6px 13px;
+    border-radius: 99px;
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 1.3;
+    color: var(--w-muted);
+    cursor: pointer;
+    transition:
+      color 160ms ease,
+      background-color 160ms ease;
+  }
+
+  .stage-switch label[data-on] {
+    color: #fff;
+    background: var(--w-ink);
+  }
+
+  .stage-switch label:has(:disabled) {
+    cursor: default;
+  }
+
+  .stage-switch label:has(:focus-visible) {
+    box-shadow: 0 0 0 3px color-mix(in oklch, var(--w-glow) 80%, transparent);
+  }
+
+  /* A card with two sides, dealt from the side the deck is moving to. */
+  @keyframes stage-deal {
+    from {
+      opacity: 0;
+      transform: translate3d(54px, 0, 0) rotate(3.5deg);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+
+  @keyframes stage-deal-back {
+    from {
+      opacity: 0;
+      transform: translate3d(-54px, 0, 0) rotate(-3.5deg);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+
+  .stage-pack {
+    --under: var(--w-glow);
+  }
+
+  .stage-flash {
+    position: relative;
+    height: 212px;
+    perspective: 1400px;
+    animation: stage-deal 380ms var(--stage-out) both;
+  }
+
+  @container (min-width: 560px) {
+    .stage-flash {
+      height: 312px;
+    }
+  }
+
+  .stage-flash[data-back] {
+    animation-name: stage-deal-back;
+  }
+
+  .stage-turn {
+    position: absolute;
+    inset: 0;
+    transform-style: preserve-3d;
+    pointer-events: none;
+    transition: transform 560ms var(--stage-out);
+  }
+
+  .stage-turn[data-flipped] {
+    transform: rotateY(180deg);
+  }
+
+  .stage-side {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    padding: 24px;
+    border-radius: 24px;
+    text-align: center;
+    backface-visibility: hidden;
+  }
+
+  /* A frame and two sleeping cats, as on any card worth playing with. */
+  .stage-side::before {
+    content: '';
+    position: absolute;
+    inset: 9px;
+    border: 1.5px solid color-mix(in oklch, currentColor 24%, transparent);
+    border-radius: 17px;
+  }
+
+  .stage-pip-cat {
+    position: absolute;
+    top: 21px;
+    left: 21px;
+    width: 27px;
+    color: color-mix(in oklch, var(--s-ink) 34%, transparent);
+  }
+
+  .stage-pip-cat:last-child {
+    inset: auto 21px 21px auto;
+    transform: rotate(180deg);
+  }
+
+  .stage-side-back {
+    transform: rotateY(180deg);
+  }
+
+  .stage-side .stage-say {
+    pointer-events: auto;
+  }
+
+  .stage-flash:has(> button:focus-visible) .stage-side {
+    box-shadow: inset 0 0 0 3px var(--w-ink);
+  }
+
+  /* ---------------------------------------------------------------- wires and baskets --- */
+
+  .stage-wires {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+    pointer-events: none;
+  }
+
+  @keyframes stage-plug-in {
+    from {
+      stroke-dashoffset: 1;
+    }
+    to {
+      stroke-dashoffset: 0;
+    }
+  }
+
+  .stage-wires path {
+    fill: none;
+    stroke: var(--hue);
+    stroke-width: 4;
+    stroke-linecap: round;
+    stroke-dasharray: 1 1;
+    animation: stage-plug-in 420ms var(--stage-out) both;
+  }
+
+  .stage-wires path[data-tone='correct'] {
+    stroke: var(--w-right);
+  }
+
+  .stage-wires path[data-tone='wrong'] {
+    stroke: var(--w-wrong);
+    stroke-dasharray: 0.035 0.06;
+  }
+
+  .stage-wires .stage-wire-loose {
+    stroke: var(--w-ink);
+    stroke-dasharray: none;
+    animation: none;
+  }
+
+  .stage-end {
+    position: relative;
+  }
+
+  .stage-end::after {
+    content: '';
+    position: absolute;
+    top: calc(50% - 7px);
+    width: 14px;
+    height: 14px;
+    border-radius: 99px;
+    background: #fff;
+    box-shadow: inset 0 0 0 3px var(--w-line);
+    transition:
+      background-color 180ms ease,
+      box-shadow 180ms ease;
+  }
+
+  .stage-end[data-side='right']::after {
+    right: -7px;
+  }
+
+  .stage-end[data-side='left']::after {
+    left: -7px;
+  }
+
+  .stage-end[data-joined]:not(.is-chosen, .is-correct, .is-wrong) {
+    background: color-mix(in oklch, var(--hue) 11%, white);
+    box-shadow: inset 0 0 0 2px var(--hue);
+  }
+
+  .stage-end[data-joined]::after {
+    background: var(--hue);
+    box-shadow: none;
+  }
+
+  /* The wire between a pair that is written down together. */
+  .stage-link {
+    height: 4px;
+    background: var(--hue);
+  }
+
+  .stage-end.is-chosen::after {
+    box-shadow: inset 0 0 0 3px var(--w-on-glow);
+  }
+
+  .stage-end.is-correct::after {
+    background: var(--w-right);
+    box-shadow: none;
+  }
+
+  .stage-end.is-wrong::after {
+    background: var(--w-wrong);
+    box-shadow: none;
+  }
+
+  .stage-basket {
+    position: relative;
+    min-height: 136px;
+    border-radius: 22px;
+    background: color-mix(in oklch, var(--hue) 13%, white);
+    transition:
+      background-color 180ms ease,
+      transform 160ms cubic-bezier(0.23, 1, 0.32, 1);
+  }
+
+  .stage-basket-lid {
+    display: flex;
+    align-items: center;
+    width: 100%;
+    min-height: 48px;
+    padding: 11px 16px;
+    border-radius: 22px 22px 9px 9px;
+    font-family: var(--font-stage), var(--font-sans);
+    font-size: 15px;
+    font-weight: 600;
+    line-height: 1.25;
+    letter-spacing: -0.02em;
+    text-align: left;
+    color: #fff;
+    background: color-mix(in oklch, var(--hue) 82%, black);
+    outline: none;
+  }
+
+  /* The whole basket is what is tapped, not only its name. */
+  .stage-basket-lid::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: 22px;
+  }
+
+  .stage-basket-lid:not(:disabled) {
+    cursor: pointer;
+  }
+
+  .stage-basket-lid:focus-visible::after {
+    box-shadow:
+      inset 0 0 0 2px var(--w-ink),
+      0 0 0 3px color-mix(in oklch, var(--w-glow) 80%, transparent);
+  }
+
+  .stage-basket:has(> .stage-basket-lid:not(:disabled):active) {
+    transform: scale(0.985);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .stage-basket:has(> .stage-basket-lid:not(:disabled):hover) {
+      background: color-mix(in oklch, var(--hue) 26%, white);
+    }
+  }
+
+  /* ------------------------------------------------------------------------- writing --- */
+
+  .stage-gap {
+    max-width: 100%;
+    margin: 0 3px;
+    padding: 4px 8px;
+    border: 0;
+    border-radius: 10px;
+    font: inherit;
+    font-weight: 600;
+    line-height: 1.35;
+    text-align: center;
+    color: var(--w-ink);
+    background: var(--w-paper);
+    box-shadow: inset 0 -2.5px 0 var(--w-line);
+    outline: none;
+    transition:
+      background-color 160ms ease,
+      box-shadow 160ms ease;
+  }
+
+  .stage-gap::placeholder {
+    font-weight: 400;
+    color: var(--w-muted);
+    opacity: 0.9;
+  }
+
+  .stage-gap.is-filled {
+    color: var(--w-on-glow);
+    background: var(--w-glow-soft);
+    box-shadow: inset 0 -2.5px 0 var(--w-glow);
+  }
+
+  .stage-gap:focus-visible {
+    color: var(--w-ink);
+    background: #fff;
+    box-shadow:
+      inset 0 0 0 2px var(--w-ink),
+      0 0 0 4px color-mix(in oklch, var(--w-glow) 70%, transparent);
+  }
+
+  .stage-gap.is-correct {
+    color: #06301d;
+    background: var(--w-right-soft);
+    box-shadow: inset 0 0 0 2px var(--w-right);
+  }
+
+  .stage-gap.is-wrong {
+    color: #7a1c0c;
+    background: var(--w-wrong-soft);
+    box-shadow: inset 0 0 0 2px var(--w-wrong);
+  }
+
+  /* A word crossed out; a gap left empty has nothing to cross. */
+  .stage-gap.is-wrong.is-filled {
+    text-decoration: line-through;
+    text-decoration-thickness: 1.5px;
+  }
+
+  /* Ruled paper, whose lines the words sit on and scroll with. */
+  .stage-lines {
+    --row: 2.1rem;
+
+    line-height: var(--row);
+    background-image: linear-gradient(transparent calc(100% - 1.5px), var(--w-line) 0);
+    background-attachment: local;
+    background-position: 0 6px;
+    background-size: 100% var(--row);
+  }
+
+  .stage-meter {
+    display: block;
+    height: 6px;
+    overflow: hidden;
+    border-radius: 99px;
+    background: var(--s-soft);
+  }
+
+  .stage-meter > span {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: var(--w-glow);
+    transform-origin: left;
+    transition:
+      background-color 240ms ease,
+      transform 320ms var(--stage-out, ease-out);
+  }
+
+  .stage-meter[data-state='enough'] > span {
+    background: var(--w-right);
+  }
+
+  .stage-meter[data-state='over'] > span {
+    background: var(--w-wrong);
+  }
+
+  /* ------------------------------------------------------------------- find the pairs --- */
+
+  /* Cards dealt in rows: a last row that is not full lies in the middle of the table. */
+  .stage-table {
+    --in-row: 3;
+    --between: 9px;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: var(--between);
+  }
+
+  @container (min-width: 560px) {
+    .stage-table {
+      --in-row: var(--across);
+      --between: 12px;
+    }
+  }
+
+  .stage-flip {
+    position: relative;
+    flex: 0 0 calc((100% - (var(--in-row) - 1) * var(--between)) / var(--in-row) - 0.02px);
+    aspect-ratio: 4 / 3;
+    border-radius: 16px;
+    perspective: 900px;
+    outline: none;
+    cursor: pointer;
+  }
+
+  .stage-flip:disabled {
+    cursor: default;
+  }
+
+  .stage-flip-in {
+    position: absolute;
+    inset: 0;
+    transform-style: preserve-3d;
+    transition: transform 460ms var(--stage-out);
+  }
+
+  .stage-flip[data-up] .stage-flip-in {
+    transform: rotateY(180deg);
+  }
+
+  .stage-flip-back,
+  .stage-flip-front {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    border-radius: 16px;
+    backface-visibility: hidden;
+  }
+
+  .stage-flip-back {
+    color: color-mix(in oklch, var(--w-on-deep) 34%, var(--w-deep-soft));
+    background: var(--w-deep-soft);
+    box-shadow:
+      inset 0 0 0 5px var(--w-deep-soft),
+      inset 0 0 0 6.5px color-mix(in oklch, var(--w-on-deep) 24%, var(--w-deep-soft));
+  }
+
+  .stage-flip-front {
+    padding: 6px 8px;
+    overflow: hidden;
+    font-size: clamp(13px, 2cqw, 18px);
+    font-weight: 600;
+    line-height: 1.2;
+    text-align: center;
+    overflow-wrap: anywhere;
+    color: var(--w-ink);
+    background: #fff;
+    transform: rotateY(180deg);
+    transition: background-color 300ms ease 160ms;
+  }
+
+  .stage-flip[data-found] .stage-flip-front {
+    color: var(--w-on-glow);
+    background: var(--w-glow);
+  }
+
+  .stage-flip:focus-visible .stage-flip-back {
+    box-shadow: inset 0 0 0 3px var(--w-glow);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .stage-flip:not([data-up]):hover .stage-flip-in {
+      transform: rotateY(16deg);
+    }
+  }
+
+  /* ------------------------------------------------------------------ letters and words --- */
+
+  .stage-letters {
+    position: relative;
+    display: grid;
+    flex-shrink: 0;
+    grid-template-columns: repeat(var(--n), minmax(0, 1fr));
+    width: min(100%, calc(var(--n) * 2.4rem));
+    aspect-ratio: 1;
+    border-radius: 20px;
+    background: var(--w-paper);
+    cursor: crosshair;
+  }
+
+  .stage-letters > span {
+    position: relative;
+    z-index: 1;
+    display: grid;
+    place-items: center;
+    font-size: clamp(13px, calc(54cqw / var(--n)), 19px);
+    font-weight: 700;
+    text-transform: uppercase;
+  }
+
+  .stage-strokes {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+
+  .stage-strokes line {
+    stroke: color-mix(in oklch, var(--hue, var(--w-glow)) 44%, white);
+    stroke-width: 0.76;
+    stroke-linecap: round;
+    transition: stroke 260ms ease;
+  }
+
+  .stage-strokes .is-live {
+    stroke: var(--w-glow);
+  }
+
+  .stage-strokes [data-tone='wrong'] {
+    stroke: color-mix(in oklch, var(--w-wrong) 44%, white);
+  }
+
+  .stage-word {
+    padding: 5px 13px;
+    border-radius: 99px;
+    font-size: 15px;
+    font-weight: 600;
+    background: var(--w-paper);
+    transition: background-color 260ms ease;
+  }
+
+  .stage-word[data-found] {
+    text-decoration: line-through;
+    text-decoration-thickness: 2px;
+    background: color-mix(in oklch, var(--hue) 28%, white);
+  }
+
+  .stage-word[data-tone='correct'] {
+    text-decoration: none;
+    color: #06301d;
+    background: var(--w-right-soft);
+  }
+
+  .stage-word[data-tone='wrong'] {
+    text-decoration: none;
+    color: #7a1c0c;
+    background: var(--w-wrong-soft);
+  }
+
+  /* Tiles for a word's letters: as big as they can be with the whole word on one line. */
+  .stage-tiles {
+    --in-row: var(--n);
+    --side: min(44px, calc((100cqw - 104px) / var(--in-row) - 6px));
+
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    max-width: calc(var(--in-row) * (var(--side) + 6px));
+  }
+
+  @container (max-width: 28rem) {
+    .stage-tiles {
+      --in-row: var(--row, var(--n));
+    }
+  }
+
+  .stage-tiles > * {
+    display: grid;
+    place-items: center;
+    width: var(--side);
+    height: max(38px, var(--side));
+    font-family: var(--font-stage), var(--font-sans);
+    font-size: min(18px, calc(var(--side) * 0.48));
+    font-weight: 700;
+    text-transform: uppercase;
+  }
+
+  .stage-hole {
+    border-radius: 14px;
+    background: var(--w-paper);
+    box-shadow: inset 0 0 0 1.5px var(--w-line);
+  }
+
+  /* A word nobody spelled is a mistake like any other once it has been marked. */
+  [data-tone='wrong'] > .stage-tiles .stage-hole {
+    background: var(--w-wrong-soft);
+    box-shadow: inset 0 0 0 1.5px var(--w-wrong);
+  }
+
+  .stage-tapword {
+    position: relative;
+    display: inline-block;
+    padding: 0 3px;
+    border-radius: 8px;
+    line-height: 1.5;
+    cursor: pointer;
+    outline: none;
+  }
+
+  .stage-tapword:disabled {
+    cursor: default;
+  }
+
+  .stage-tapword:focus-visible {
+    box-shadow: 0 0 0 2px var(--w-ink);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .stage-tapword:not(:disabled, [aria-pressed='true']):hover {
+      background-color: var(--w-glow-soft);
+    }
+  }
+
+  @keyframes stage-pen {
+    from {
+      clip-path: inset(-14px 100% -14px -14px);
+    }
+    to {
+      clip-path: inset(-14px);
+    }
+  }
+
+  .stage-circle {
+    position: absolute;
+    inset: -5px -8px auto;
+    width: calc(100% + 16px);
+    height: calc(100% + 10px);
+    overflow: visible;
+    pointer-events: none;
+    animation: stage-pen 340ms cubic-bezier(0.77, 0, 0.175, 1) both;
+  }
+
+  .stage-circle path {
+    fill: none;
+    stroke: #e0391f;
+    stroke-width: 3;
+    stroke-linecap: round;
+  }
+
+  .is-correct .stage-circle path {
+    stroke: var(--w-right);
+  }
+
+  /* A marker drawn across the word, left to right. */
+  .stage-marker {
+    border-radius: 7px 11px 8px 12px;
+    background-image: linear-gradient(var(--mark, var(--w-glow)) 0 0);
+    background-position: 0 60%;
+    background-repeat: no-repeat;
+    background-size: 0% 82%;
+    transition: background-size 240ms var(--stage-out, ease-out);
+  }
+
+  .stage-marker[aria-pressed='true'] {
+    background-size: 100% 82%;
+  }
+
+  .stage-marker[data-tone='correct'] {
+    --mark: #a9e3c0;
+  }
+
+  .stage-marker[data-tone='wrong'] {
+    --mark: #ffc4b6;
+
+    text-decoration: line-through;
+  }
+
+  .stage-marker[data-tone='missed'] {
+    text-decoration: underline;
+    text-decoration-thickness: 3px;
+    text-decoration-color: var(--w-right);
+    text-underline-offset: 5px;
+  }
+
+  /* ----------------------------------------------------------------- who said what --- */
+
+  .stage-line {
+    display: block;
+    width: 100%;
+    text-align: left;
+    outline: none;
+    cursor: pointer;
+  }
+
+  .stage-line:disabled {
+    cursor: default;
+  }
+
+  .stage-slot .stage-bubble[data-side='left']:not([data-on]) {
+    background: #fff;
+  }
+
+  .stage-line:focus-visible .stage-bubble {
+    box-shadow: 0 0 0 3px var(--w-glow);
+  }
+
+  .stage-line[data-tone='correct'] .stage-bubble {
+    box-shadow: 0 0 0 3px var(--w-right);
+  }
+
+  .stage-line[data-tone='wrong'] .stage-bubble {
+    box-shadow: 0 0 0 3px var(--w-wrong);
+  }
+
+  .stage-voice {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 12px 20px 12px 12px;
+    border-radius: 28px;
+  }
+
+  .stage-voice-play {
+    display: grid;
+    flex-shrink: 0;
+    place-items: center;
+    width: 52px;
+    height: 52px;
+    border-radius: 99px;
+    color: var(--w-on-glow);
+    background: var(--w-glow);
+    outline: none;
+    cursor: pointer;
+    transition:
+      opacity 160ms ease,
+      transform 140ms var(--stage-out, ease-out);
+  }
+
+  .stage-voice-play:disabled {
+    opacity: 0.45;
+    cursor: default;
+  }
+
+  .stage-voice-play:not(:disabled):active {
+    transform: scale(0.94);
+  }
+
+  .stage-voice-play:focus-visible {
+    box-shadow: 0 0 0 3px var(--w-on-deep);
+  }
+
+  .stage-voiceprint {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    gap: 3px;
+    min-width: 0;
+    height: 38px;
+    overflow: hidden;
+  }
+
+  .stage-voiceprint i {
+    flex: 1;
+    min-width: 2px;
+    max-width: 6px;
+    border-radius: 3px;
+    background: var(--w-deep-muted);
+    transition: background-color 240ms ease;
+  }
+
+  .stage-voiceprint[data-on] i {
+    background: var(--w-glow);
+    animation: stage-wave 640ms ease-in-out infinite;
+  }
+
+  /* How many listens are left: a dot for each. */
+  .stage-plays {
+    display: flex;
+    flex-shrink: 0;
+    gap: 5px;
+  }
+
+  .stage-plays i {
+    width: 9px;
+    height: 9px;
+    border-radius: 99px;
+    background: var(--w-glow);
+    transition: background-color 240ms ease;
+  }
+
+  .stage-plays i[data-spent] {
+    background: var(--w-deep-soft);
+  }
+
+  /* ------------------------------------------------------------ the cat and the balloons --- */
+
+  .stage-air {
+    position: relative;
+    height: 236px;
+    overflow: hidden;
+    border-radius: 20px;
+    background: var(--w-deep-soft);
+  }
+
+  @container (min-width: 620px) {
+    .stage-air {
+      height: 292px;
+    }
+  }
+
+  .stage-air > svg {
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+  }
+
+  .stage-aloft {
+    transition: transform 900ms var(--stage-drawer);
+  }
+
+  @keyframes stage-bob {
+    from {
+      transform: translateY(-4px);
+    }
+    to {
+      transform: translateY(5px);
+    }
+  }
+
+  .stage-bob {
+    animation: stage-bob 2600ms cubic-bezier(0.45, 0, 0.55, 1) infinite alternate;
+  }
+
+  .stage-string {
+    fill: none;
+    stroke: color-mix(in oklch, var(--w-on-deep) 60%, transparent);
+    stroke-width: 1.4;
+  }
+
+  .stage-balloon-skin > path:not(.stage-string),
+  .stage-balloon-skin > ellipse {
+    fill: var(--tint);
+  }
+
+  .stage-balloon-skin > .stage-shine {
+    fill: rgb(255 255 255 / 0.62);
+  }
+
+  .stage-balloon[data-gone] .stage-balloon-skin {
+    display: none;
+  }
+
+  @keyframes stage-burst {
+    0% {
+      opacity: 1;
+      transform: scale(0.6);
+    }
+    55% {
+      opacity: 1;
+    }
+    100% {
+      opacity: 0;
+      transform: scale(1.3);
+    }
+  }
+
+  .stage-burst {
+    fill: none;
+    stroke: var(--tint);
+    stroke-width: 3.4;
+    stroke-linecap: round;
+    opacity: 0;
+  }
+
+  .stage-balloon[data-gone] .stage-burst {
+    animation: stage-burst 460ms ease-out;
+  }
+
+  /* The word is read as one, so it is kept on one line, however long it is; only on a phone
+     does a very long one take two, and then two even ones. */
+  .stage-spelt {
+    --row: var(--letters);
+    --gap: 6px;
+    --side: min(44px, 8.4cqw, calc((min(100cqw, 47rem) - 84px) / var(--row) - var(--gap)));
+
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: var(--gap);
+  }
+
+  @container (max-width: 480px) {
+    .stage-spelt {
+      --gap: 4px;
+    }
+
+    .stage-spelt[data-long] {
+      --row: var(--half);
+
+      max-width: calc(var(--row) * (var(--side) + var(--gap)));
+      margin-inline: auto;
+    }
+  }
+
+  .stage-letter-box {
+    display: grid;
+    place-items: center;
+    width: var(--side);
+    height: max(36px, calc(var(--side) * 1.24));
+    border-radius: min(12px, calc(var(--side) * 0.34));
+    font-family: var(--font-stage), var(--font-sans);
+    font-size: min(23px, calc(var(--side) * 0.6));
+    font-weight: 700;
+    text-transform: uppercase;
+    color: var(--w-ink);
+    background: var(--w-deep-soft);
+    transition: background-color 200ms ease;
+  }
+
+  .stage-letter-box[data-shown] {
+    background: #fff;
+  }
+
+  .stage-letter-box[data-missed] {
+    color: #8c2310;
+    background: #ffdccf;
+  }
+
+  .stage-typekey {
+    flex: 1 1 0;
+    max-width: 46px;
+    height: 46px;
+    border-radius: 11px;
+    font-weight: 700;
+    color: var(--w-ink);
+    background: #fff;
+    box-shadow: 0 3px 0 color-mix(in oklch, var(--w-on-deep) 46%, var(--w-deep));
+    outline: none;
+    cursor: pointer;
+    transition:
+      background-color 160ms ease,
+      box-shadow 120ms ease,
+      transform 120ms var(--stage-out);
+  }
+
+  .stage-typekey:not(:disabled):active {
+    transform: translateY(3px);
+    box-shadow: none;
+  }
+
+  .stage-typekey:focus-visible {
+    box-shadow: 0 0 0 3px var(--w-glow);
+  }
+
+  .stage-typekey:disabled {
+    cursor: default;
+  }
+
+  .stage-typekey[data-hit='true'] {
+    color: var(--w-on-glow);
+    background: var(--w-glow);
+    box-shadow: none;
+  }
+
+  .stage-typekey[data-hit='false'] {
+    color: var(--w-deep-muted);
+    background: transparent;
+    box-shadow: inset 0 0 0 1.5px var(--s-line);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .stage-typekey:not(:disabled):hover {
+      background: var(--w-glow-soft);
+    }
+  }
+
+  /* ------------------------------------------------------------------------ crossword --- */
+
+  .stage-cells {
+    display: grid;
+    grid-template-columns: repeat(var(--n), minmax(0, 1fr));
+    gap: 3px;
+    width: min(100%, calc(var(--n) * 2.45rem));
+  }
+
+  .stage-cell {
+    position: relative;
+    display: grid;
+    place-items: center;
+    aspect-ratio: 1;
+    border-radius: 7px;
+    font-size: clamp(12px, calc(52cqw / var(--n)), 19px);
+    font-weight: 700;
+    text-transform: uppercase;
+    color: var(--w-ink);
+    background: color-mix(in oklch, white 90%, var(--w-deep));
+    outline: none;
+    cursor: pointer;
+    transition: background-color 160ms ease;
+  }
+
+  .stage-cell > i {
+    position: absolute;
+    top: 3px;
+    left: 4px;
+    font-size: 9px;
+    font-style: normal;
+    font-weight: 600;
+    line-height: 1;
+    opacity: 0.65;
+  }
+
+  .stage-cell[data-active] {
+    background: #ffe7a8;
+  }
+
+  .stage-cell[data-cursor] {
+    background: var(--w-glow);
+    box-shadow: 0 0 0 2px #fff;
+  }
+
+  .stage-cell[data-tone='correct'] {
+    color: #06301d;
+    background: #b5e8c9;
+  }
+
+  .stage-cell[data-tone='wrong'] {
+    color: #6b1a0a;
+    background: #ffc4b3;
+  }
+
+  .stage-cell:disabled {
+    cursor: default;
+  }
+
+  .stage-clue {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 14px 16px;
+    margin-bottom: 26px;
+    padding: 16px 20px 16px 16px;
+    border-radius: 22px;
+    font-size: 1.0625rem;
+    font-weight: 500;
+    color: var(--w-ink);
+    background: #fff;
+  }
+
+  .stage-clue .stage-key {
+    color: var(--w-on-glow);
+    background: var(--w-glow);
+  }
+
+  /* One box that looks like as many as the word has letters. */
+  .stage-spell {
+    --step: min(2.1rem, calc(74cqw / var(--len)));
+
+    flex-shrink: 0;
+    /* Asked for from the far end of the clues, it comes to rest clear of the bars. */
+    scroll-margin-block: 96px;
+    width: calc(var(--len) * var(--step));
+    padding: 0 0 7px;
+    border: 0;
+    font-family: var(--font-mono), ui-monospace, monospace;
+    font-size: calc(var(--step) * 0.82);
+    font-weight: 700;
+    line-height: 1.25;
+    letter-spacing: calc(var(--step) - 1ch);
+    text-indent: calc((var(--step) - 1ch) / 2 - 1px);
+    text-transform: uppercase;
+    background: repeating-linear-gradient(
+        90deg,
+        var(--w-ink) 0 calc(var(--step) - 7px),
+        transparent 0 var(--step)
+      )
+      0 100% / 100% 3px no-repeat;
+    outline: none;
+  }
+
+  .stage-spell:focus {
+    background-image: repeating-linear-gradient(
+      90deg,
+      #e0a21c 0 calc(var(--step) - 7px),
+      transparent 0 var(--step)
+    );
+  }
+
+  .stage-clueline {
+    display: flex;
+    align-items: flex-start;
+    gap: 6px;
+    width: 100%;
+    padding: 7px 10px;
+    border-radius: 11px;
+    font-size: 15px;
+    line-height: 1.4;
+    text-align: left;
+    outline: none;
+    cursor: pointer;
+    transition: background-color 160ms ease;
+  }
+
+  .stage-clueline[aria-current] {
+    background: var(--s-soft);
+  }
+
+  .stage-clueline:focus-visible {
+    box-shadow: inset 0 0 0 2px var(--w-glow);
+  }
+
+  .stage-clueline[data-tone='correct'] {
+    color: #a5ebc3;
+  }
+
+  .stage-clueline[data-tone='wrong'] {
+    color: #ffb6a4;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .stage-clueline:not([aria-current]):hover {
+      background: color-mix(in oklch, var(--s-soft) 55%, transparent);
+    }
+  }
+
+  /* ------------------------------------------------------------------ across the counter --- */
+
+  .stage-counter-set {
+    position: relative;
+    height: 178px;
+    overflow: hidden;
+    border-radius: 22px;
+    color: rgb(255 255 255 / 0.11);
+    background: var(--w-deep-soft);
+    transition:
+      color 500ms ease,
+      background-color 500ms ease;
+  }
+
+  .stage-counter-set[data-lit] {
+    color: rgb(15 43 44 / 0.14);
+    background: var(--wall);
+  }
+
+  .stage-counter-set > svg:first-child {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+
+  .stage-lamplight {
+    opacity: 0;
+    transition: opacity 500ms ease;
+  }
+
+  .stage-lampshade {
+    fill: currentColor;
+    transition: fill 300ms ease;
+  }
+
+  [data-lit] > svg > .stage-lamplight {
+    opacity: 0.36;
+  }
+
+  [data-lit] > svg > .stage-lampshade {
+    fill: #e0482e;
+  }
+
+  .stage-guest {
+    position: absolute;
+    bottom: 21%;
+    left: 50%;
+    height: 78%;
+    aspect-ratio: 1;
+    translate: -50% 0;
+    transform-origin: 50% 100%;
+  }
+
+  /* There is no room for a picture on the wall of a low one. */
+  .stage-picture {
+    display: none;
+  }
+
+  /* A shape in the dark, and then somebody. */
+  .stage-guest > .stage-face {
+    filter: brightness(0.12) saturate(0.4);
+    transition: filter 420ms ease;
+  }
+
+  [data-lit] > .stage-guest > .stage-face {
+    filter: none;
+  }
+
+  .stage-counter-top {
+    position: absolute;
+    inset: auto 0 0;
+    width: 100%;
+    height: 25%;
+    overflow: visible;
+  }
+
+  .stage-nameplate {
+    position: absolute;
+    inset: auto 0 0;
+    padding: 0 12px 6px;
+    font-family: var(--font-stage), var(--font-sans);
+    font-size: 13px;
+    font-weight: 650;
+    line-height: 1.3;
+    text-align: center;
+    color: var(--w-on-deep);
+  }
+
+  @container (min-width: 672px) {
+    .stage-counter-set {
+      height: 312px;
+    }
+
+    .stage-picture {
+      display: inline;
+    }
+
+    .stage-guest {
+      bottom: 15%;
+      height: 80%;
+    }
+
+    .stage-counter-top {
+      height: 19%;
+    }
+
+    .stage-nameplate {
+      padding-bottom: 11px;
+      font-size: 16px;
+    }
+  }
+
+  @keyframes stage-glad {
+    0%,
+    55%,
+    100% {
+      transform: none;
+    }
+    28% {
+      transform: translateY(-6%);
+    }
+    76% {
+      transform: translateY(-2.5%);
+    }
+  }
+
+  @keyframes stage-huff {
+    0%,
+    100% {
+      transform: none;
+    }
+    20% {
+      transform: translateX(-2.5%) rotate(-1.2deg);
+    }
+    45% {
+      transform: translateX(2.5%) rotate(1.2deg);
+    }
+    70% {
+      transform: translateX(-1.4%);
+    }
+  }
+
+  @keyframes stage-startle {
+    0%,
+    100% {
+      transform: none;
+    }
+    22% {
+      transform: translateY(-7%) scale(1.03);
+    }
+  }
+
+  @keyframes stage-fret {
+    0%,
+    100% {
+      transform: none;
+    }
+    30% {
+      transform: rotate(-2.4deg);
+    }
+    70% {
+      transform: rotate(2.4deg);
+    }
+  }
+
+  .stage-guest[data-mood='happy'] {
+    animation: stage-glad 640ms ease-out;
+  }
+
+  .stage-guest[data-mood='cross'] {
+    animation: stage-huff 460ms ease-in-out;
+  }
+
+  .stage-guest[data-mood='surprised'] {
+    animation: stage-startle 480ms var(--stage-out);
+  }
+
+  .stage-guest[data-mood='worried'] {
+    animation: stage-fret 720ms ease-in-out;
+  }
+
+  .stage-emote {
+    position: absolute;
+    top: 0;
+    right: -8%;
+    width: 27%;
+    overflow: visible;
+    animation: stage-pop 360ms var(--stage-out) 140ms both;
+  }
+
+  .stage-speech {
+    --s-ink: var(--w-ink);
+    --s-soft: var(--w-soft);
+
+    position: relative;
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    max-width: 36rem;
+    padding: 15px 15px 15px 20px;
+    border-radius: 22px;
+    font-size: 1.1875rem;
+    font-weight: 500;
+    line-height: 1.45;
+    color: var(--w-ink);
+    background: #fff;
+    transition:
+      color 260ms ease,
+      background-color 260ms ease;
+  }
+
+  /* The tail points at whoever is talking: up on a phone, across to them otherwise. */
+  .stage-speech::before {
+    content: '';
+    position: absolute;
+    top: -9px;
+    left: 46%;
+    width: 24px;
+    height: 11px;
+    background: inherit;
+    clip-path: polygon(0 100%, 50% 0, 100% 100%);
+  }
+
+  .stage-speech ~ .stage-speech::before {
+    left: 28px;
+  }
+
+  @container (min-width: 672px) {
+    .stage-speech::before,
+    .stage-speech ~ .stage-speech::before {
+      top: 20px;
+      left: -10px;
+      width: 12px;
+      height: 24px;
+      clip-path: polygon(100% 0, 0 50%, 100% 100%);
+    }
+  }
+
+  .stage-speech[data-past] {
+    --s-ink: var(--w-on-deep);
+    --s-soft: var(--w-deep-soft);
+
+    color: var(--w-deep-muted);
+    background: transparent;
+    box-shadow: inset 0 0 0 1.5px var(--s-line);
+  }
+
+  .stage-speech[data-past]::before {
+    display: none;
+  }
+
+  @keyframes stage-word-in {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+
+  .stage-word-in {
+    animation: stage-word-in 180ms ease-out both;
+  }
+
+  /* What the student could say: shaped like something said from their side. */
+  .stage-reply {
+    display: block;
+    max-width: 36rem;
+    min-height: 52px;
+    padding: 13px 20px;
+    border-radius: 22px 22px 6px;
+    font-size: 1.0625rem;
+    font-weight: 500;
+    line-height: 1.45;
+    text-align: left;
+    color: var(--w-on-deep);
+    background: var(--w-deep-soft);
+    outline: none;
+    transition:
+      color 160ms ease,
+      background-color 160ms ease,
+      transform 160ms var(--stage-out);
+  }
+
+  /* The entrance must not hold on to the transform a press is going to want. */
+  .stage-reply.stage-in {
+    animation-fill-mode: backwards;
+  }
+
+  button.stage-reply:active {
+    transform: scale(0.98);
+  }
+
+  .stage-reply:focus-visible {
+    box-shadow: 0 0 0 3px var(--w-glow);
+  }
+
+  .stage-reply[data-said] {
+    color: var(--w-on-glow);
+    background: var(--w-glow);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    button.stage-reply:hover {
+      color: var(--w-on-glow);
+      background: var(--w-glow);
+    }
+  }
+
+  /* ------------------------------------------------------------------ the wheel --- */
+
+  .stage-wheel {
+    position: relative;
+    aspect-ratio: 1;
+  }
+
+  .stage-wheel-disc {
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+    will-change: transform;
+  }
+
+  .stage-wheel-rim {
+    fill: #fff;
+  }
+
+  .stage-slice path {
+    fill: var(--tint);
+    stroke: #fff;
+    stroke-width: 3;
+    transition: opacity 300ms ease;
+  }
+
+  .stage-slice text {
+    font-family: var(--font-stage), var(--font-sans);
+    font-size: 32px;
+    font-weight: 750;
+    text-anchor: middle;
+    dominant-baseline: central;
+    fill: #0f2b2c;
+    transition: opacity 300ms ease;
+  }
+
+  .stage-slice[data-spent] path {
+    opacity: 0.3;
+  }
+
+  .stage-slice[data-spent] text {
+    opacity: 0.45;
+  }
+
+  .stage-peg {
+    fill: var(--w-deep);
+  }
+
+  .stage-wheel-hub {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    width: 25%;
+    height: 25%;
+    margin: auto;
+    border-radius: 99px;
+    color: var(--w-glow);
+    background: var(--w-deep);
+    box-shadow: 0 0 0 5px #fff;
+  }
+
+  .stage-wheel-pin {
+    position: absolute;
+    top: -4%;
+    left: 50%;
+    width: 12%;
+    overflow: visible;
+    translate: -50% 0;
+    transform-origin: 50% 30%;
+  }
+
+  .stage-wheel-pin path {
+    fill: #e0482e;
+    stroke: var(--w-deep);
+    stroke-width: 4;
+    stroke-linejoin: round;
+  }
+
+  .stage-wheel-pin circle {
+    fill: #fff;
+  }
+
+  /* ------------------------------------------------------------------- holding still --- */
+
+  /* For somebody who has asked their computer to hold still, everything arrives where it
+   ends up. Colour still changes: that is information, not movement. */
+  @media (prefers-reduced-motion: reduce) {
+    .lesson-stage *,
+    .lesson-stage *::before,
+    .lesson-stage *::after,
+    .lesson-paper *,
+    .lesson-paper *::before,
+    .lesson-paper *::after,
+    .stage-poster *,
+    .stage-poster *::before,
+    .stage-poster *::after {
+      animation: none !important;
+    }
+
+    .stage-thrown {
+      display: none;
+    }
+
+    /* It cannot blink an answer, so it simply burns. */
+    .stage-far-lamp[data-on] {
+      opacity: 1;
+    }
+
+    .stage-layer,
+    .stage-moon,
+    .stage-sun,
+    .stage-door-left,
+    .stage-door-right,
+    .stage-lift-cabin,
+    .stage-hand,
+    .stage-leaves,
+    .stage-arrives {
+      transition: none;
+    }
+
+    button.stage-reply:active,
+    button.stage-piece:not(:disabled):active,
+    button.stage-tile:active,
+    label.stage-tile:active,
+    .stage-say:active {
+      transform: none;
+    }
+  }
+}

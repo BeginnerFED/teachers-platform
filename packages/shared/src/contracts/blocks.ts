@@ -480,6 +480,62 @@ export const crosswordBlock = exerciseBase
     { message: 'Every entry needs a placement that fits the grid', path: ['placements'] },
   )
 
+/** How somebody in a role play is feeling: one face, and one tone of voice, for each. */
+export const ROLE_MOODS = ['calm', 'happy', 'cross', 'worried', 'surprised'] as const
+export type RoleMood = (typeof ROLE_MOODS)[number]
+
+const roleChoice = z.object({
+  id: localId,
+  text: z.string().trim().min(1).max(200),
+  /** What comes back, and the face it comes back with. */
+  reply: z.string().trim().max(200).optional(),
+  mood: z.enum(ROLE_MOODS).default('happy'),
+  /** What somebody good at this would say. Pointed out afterwards, never marked. */
+  best: z.boolean().default(false),
+  /** Why it lands the way it does. */
+  note: z.string().trim().max(200).optional(),
+})
+
+/**
+ * A scene with somebody in it: they say something, the student picks what to say back, and
+ * they take it the way a person would. Whatever is picked, the scene goes on — a clumsy
+ * answer costs a frown and not a mark, which is what makes it safe to try one. Practice, so
+ * all of it is on the client.
+ */
+export const rolePlayBlock = exerciseBase.extend({
+  type: z.literal('role_play'),
+  /** Where this is happening, and what the student is there to do. */
+  prompt: z.string().trim().max(1000).optional(),
+  /** Who the student is talking to. */
+  character: z.string().trim().min(1).max(40),
+  /** Who the student is. */
+  role: z.string().trim().max(40).optional(),
+  turns: z
+    .array(
+      z.object({
+        id: localId,
+        says: z.string().trim().min(1).max(300),
+        mood: z.enum(ROLE_MOODS).default('calm'),
+        choices: z.array(roleChoice).min(2).max(4),
+      }),
+    )
+    .min(1)
+    .max(12),
+})
+
+/**
+ * Spin it, and talk about whatever it stops at. The answer is said out loud, so there is
+ * nothing here to mark.
+ */
+export const wheelBlock = exerciseBase.extend({
+  type: z.literal('wheel'),
+  prompt: z.string().trim().max(1000).optional(),
+  items: z
+    .array(z.object({ id: localId, text: z.string().trim().min(1).max(200) }))
+    .min(3)
+    .max(12),
+})
+
 /* ------------------------------------------------------------------------- union --- */
 
 export const PRESENTATION_BLOCK_TYPES = [
@@ -514,6 +570,8 @@ export const EXERCISE_BLOCK_TYPES = [
   'spot_mistake',
   'highlight_words',
   'crossword',
+  'role_play',
+  'wheel',
 ] as const
 export type ExerciseBlockType = (typeof EXERCISE_BLOCK_TYPES)[number]
 
@@ -554,6 +612,8 @@ export const blockSchema = z.discriminatedUnion('type', [
   spotMistakeBlock,
   highlightWordsBlock,
   crosswordBlock,
+  rolePlayBlock,
+  wheelBlock,
 ])
 
 export type Block = z.infer<typeof blockSchema>
@@ -572,15 +632,23 @@ export function isExerciseBlock(block: Block): block is ExerciseBlock {
 }
 
 /**
- * The exercises that actually carry marks. Flashcards, a reading passage and the memory
- * game are practice — they belong on the same canvas but there is nothing in them to be
- * wrong about, so a step made only of those has nothing to check.
+ * Practice. These belong on the same canvas as the exercises but there is nothing in them to
+ * be wrong about, so a step made only of them has nothing to check.
  */
+export const PRACTICE_BLOCK_TYPES = [
+  'flashcards',
+  'reading',
+  'memory_match',
+  'hangman',
+  'role_play',
+  'wheel',
+] as const satisfies readonly ExerciseBlockType[]
+export type PracticeBlockType = (typeof PRACTICE_BLOCK_TYPES)[number]
+
+/** The exercises that actually carry marks. */
 export const GRADED_BLOCK_TYPES = EXERCISE_BLOCK_TYPES.filter(
-  (
-    type,
-  ): type is Exclude<ExerciseBlockType, 'flashcards' | 'reading' | 'memory_match' | 'hangman'> =>
-    type !== 'flashcards' && type !== 'reading' && type !== 'memory_match' && type !== 'hangman',
+  (type): type is Exclude<ExerciseBlockType, PracticeBlockType> =>
+    !(PRACTICE_BLOCK_TYPES as readonly string[]).includes(type),
 )
 
 /* -------------------------------------------------------------------- drafts --- */
@@ -652,6 +720,9 @@ export type StudentBlock =
     })
   /** Practice: the word has to be there to be revealed letter by letter. */
   | BlockOfType<'hangman'>
+  /** Practice: how each answer is taken is the whole of the scene. */
+  | BlockOfType<'role_play'>
+  | BlockOfType<'wheel'>
   | (Omit<BlockOfType<'anagram'>, 'items'> & {
       items: { id: string; letters: string[]; hint?: string }[]
     })
@@ -831,6 +902,20 @@ export function toStudentBlock(block: Block, rand: () => number = Math.random): 
           id: entry.id,
           clue: entry.clue,
           length: entry.answer.length,
+        })),
+      }
+    }
+
+    case 'role_play': {
+      // The line worth saying is the one an author thinks of first. Mixed, in an order the
+      // turn itself decides, so that everybody in a room is looking at the same three.
+      const { turns, ...rest } = block
+
+      return {
+        ...rest,
+        turns: turns.map((turn) => ({
+          ...turn,
+          choices: shuffled(turn.choices, seededRandom(`${block.id}:${turn.id}`)),
         })),
       }
     }

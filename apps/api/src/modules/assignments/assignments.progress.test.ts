@@ -508,7 +508,7 @@ describe('giving homework', () => {
       deleted_at: null,
       visibility: 'private',
       status: 'draft',
-      material_steps: [{ count: stepCount }],
+      material_steps: Array.from({ length: stepCount }, () => ({ title: null })),
     } as MaterialRow
     const assignments = {
       activeStudentsOf: vi

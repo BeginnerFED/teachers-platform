@@ -54,19 +54,27 @@ export function BlockFrame({
   return (
     <div
       className={cn(
-        'group/block relative -mx-3 rounded-xl px-3 py-2 transition-[outline-color]',
-        'hover:outline-border/70 focus-within:outline-border/70 outline-1 outline-transparent',
+        'group/block relative -mx-2 rounded-[32px] px-2 py-2 transition-[outline-color] duration-150',
+        'focus-within:outline-(--w-line) hover:outline-(--w-line) outline-[1.5px] outline-transparent',
         // Dashed, faintly, always: an unfinished block is not an error, but it is not
         // yet part of the lesson either, and the author should be able to tell at a glance.
-        !complete && 'outline-border/70 outline-dashed',
+        !complete && 'outline-(--w-line) outline-dashed',
         className,
       )}
     >
       {handle}
 
-      {/* Stays while its menu is open, when the pointer has left the block for the menu. */}
-      <div className="bg-background border-border/60 has-data-[state=open]:opacity-100 absolute -top-3 right-3 z-10 flex items-center gap-0.5 rounded-full border px-2 py-0.5 opacity-0 shadow-sm transition-opacity focus-within:opacity-100 group-hover/block:opacity-100 max-sm:opacity-100">
-        <span className="text-muted-foreground px-1 text-[10px] font-medium uppercase tracking-wide">
+      {/* Stays while its menu is open, when the pointer has left the block for the menu. On a
+          phone it is always there, so there it gets a line of its own instead of lying over
+          the first words of the block. */}
+      <div
+        className={cn(
+          'bg-background border-border/60 absolute -top-3 right-4 z-10 flex items-center gap-0.5 rounded-full border px-2 py-0.5 opacity-0 shadow-sm transition-opacity focus-within:opacity-100 group-hover/block:opacity-100',
+          'has-data-[state=open]:opacity-100',
+          'max-sm:static max-sm:mb-2 max-sm:ml-auto max-sm:w-fit max-sm:opacity-100 max-sm:shadow-none',
+        )}
+      >
+        <span className="text-muted-foreground px-1 text-xs font-medium">
           {t.library.editor.blocks[draft.type]}
         </span>
 
@@ -74,7 +82,7 @@ export function BlockFrame({
           <Badge
             variant="outline"
             title={t.library.editor.incompleteHint}
-            className="text-muted-foreground px-1.5 py-0 text-[10px] font-normal"
+            className="text-muted-foreground px-1.5 py-0 text-[11px] font-normal"
           >
             {t.library.editor.incomplete}
           </Badge>

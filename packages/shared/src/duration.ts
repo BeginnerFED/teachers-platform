@@ -70,6 +70,10 @@ export function estimateBlockMinutes(block: Block): number {
       return 0.5 + words(block.words.join(' ')) / 150
     case 'crossword':
       return 1 + 0.6 * block.entries.length
+    case 'role_play':
+      return 0.5 + 0.6 * block.turns.length
+    case 'wheel':
+      return 0.75 * block.items.length
   }
 }
 

@@ -1,12 +1,20 @@
 'use client'
 
 import { useCallback, useContext, useEffect, useRef, useState, useSyncExternalStore } from 'react'
-import { InfoIcon, LightbulbIcon, PlayIcon, TriangleAlertIcon } from 'lucide-react'
-import { MEDIA_DRIFT_S, type LiveMedia } from '@tp/shared'
+import {
+  LightbulbIcon,
+  MessageCircleIcon,
+  PlayIcon,
+  SparklesIcon,
+  TriangleAlertIcon,
+} from 'lucide-react'
+import { MEDIA_DRIFT_S, type LiveMedia, type StudentBlock } from '@tp/shared'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import type { Messages } from '@/messages'
 import { useMediaSrc } from '../media'
+import { Dialogue, Prose, ReadAlong } from '../stage/prose'
+import { passagesOf } from '../stage/script'
 import { CROSSED_MS, expectedTime, MediaSyncContext, speaksOver, useMediaSync } from './media-sync'
 import { isBoolean, shape, useBlockState, type StudentBlockOf } from './types'
 import { loadYouTube, YT_STATE, type YTPlayer, type YTPlayerEvent } from './youtube'
@@ -16,51 +24,75 @@ import { loadYouTube, YT_STATE, type YTPlayer, type YTPlayerEvent } from './yout
 export function HeadingBlock({ block }: { block: StudentBlockOf<'heading'> }) {
   const Tag = block.level === 2 ? 'h2' : 'h3'
 
-  return (
-    <Tag className={cn('font-semibold', block.level === 2 ? 'text-xl' : 'text-base')}>
-      {block.text}
-    </Tag>
-  )
+  return <Tag className={HEADING_CLASS[block.level]}>{block.text}</Tag>
 }
 
-export function TextBlock({ block }: { block: StudentBlockOf<'text'> }) {
-  // Line breaks the author typed are line breaks the student sees. Without this a
-  // two-line contrast — the whole point of most grammar notes — collapses into one.
-  return <p className="whitespace-pre-wrap text-[15px] leading-relaxed">{block.text}</p>
+/** Exported for the editor, whose heading is typed in the same letters. */
+export const HEADING_CLASS = {
+  2: 'stage-title pt-3 text-[1.375rem] leading-tight @2xl:text-[1.625rem]',
+  3: 'stage-title pt-2 text-lg leading-snug',
+} as const
+
+export function TextBlock({ block, t }: { block: StudentBlockOf<'text'>; t: Messages }) {
+  return <Prose id={block.id} text={block.text} t={t} />
 }
 
 /** Exported for the editor, which draws the same box around the text being typed into it. */
 export const CALLOUT_STYLE = {
-  info: {
-    icon: InfoIcon,
-    className: 'border-sky-500/30 bg-sky-500/5 text-sky-700 dark:text-sky-300',
-  },
-  tip: {
-    icon: LightbulbIcon,
-    className: 'border-emerald-500/30 bg-emerald-500/5 text-emerald-700 dark:text-emerald-300',
-  },
-  warning: {
-    icon: TriangleAlertIcon,
-    className: 'border-amber-500/30 bg-amber-500/5 text-amber-700 dark:text-amber-300',
-  },
-  grammar: {
-    icon: InfoIcon,
-    className: 'border-primary/30 bg-primary/5 text-foreground',
-  },
+  info: { icon: MessageCircleIcon, className: 'on-soft' },
+  tip: { icon: LightbulbIcon, className: 'on-glow' },
+  warning: { icon: TriangleAlertIcon, className: 'on-alarm' },
+  grammar: { icon: SparklesIcon, className: 'on-deep' },
 } as const
 
-export function CalloutBlock({ block }: { block: StudentBlockOf<'callout'> }) {
+const DEALT = /^(?:card|role|situation|картка|роль|ситуація)\s*(\d+)\s*[—–:.-]*\s*(.*)$/i
+
+/** "Card 3 — A phone booking": a situation to act out, dealt rather than listed. */
+export function dealtFrom(title: string | undefined): { number: string; name: string } | null {
+  const found = title?.match(DEALT)
+
+  return found?.[1] ? { number: found[1], name: found[2] ?? '' } : null
+}
+
+export const isDealt = (block: StudentBlock) =>
+  block.type === 'callout' && dealtFrom(block.title) !== null
+
+export function CalloutBlock({ block, t }: { block: StudentBlockOf<'callout'>; t: Messages }) {
   const { icon: Icon, className } = CALLOUT_STYLE[block.tone]
+  const dealt = dealtFrom(block.title)
+
+  if (dealt) {
+    return (
+      <aside className="stage-dealt">
+        <span className="stage-dealt-number" aria-hidden>
+          {dealt.number}
+        </span>
+        <p className="stage-type text-base font-semibold leading-snug">
+          {dealt.name || block.title}
+        </p>
+        <p className="mt-2 whitespace-pre-line text-[15px] leading-relaxed">{block.text}</p>
+      </aside>
+    )
+  }
 
   return (
-    <aside className={cn('flex gap-3 rounded-lg border p-4', className)}>
-      <Icon className="mt-0.5 size-4 shrink-0" />
-
-      <div className="space-y-1">
-        {block.title ? <p className="text-sm font-semibold">{block.title}</p> : null}
-        <p className="text-foreground/90 whitespace-pre-wrap text-sm leading-relaxed">
-          {block.text}
+    <aside className={cn('stage-card', className)}>
+      {block.title ? (
+        <p className="stage-type mb-4 flex items-start gap-3 text-lg font-semibold leading-snug">
+          <Icon className="mt-0.5 size-5 shrink-0" />
+          {block.title}
         </p>
+      ) : null}
+
+      <div className={cn(!block.title && 'flex items-start gap-3')}>
+        {block.title ? null : <Icon className="mt-1 size-5 shrink-0" />}
+        <Prose
+          id={block.id}
+          text={block.text}
+          phrases={block.tone !== 'warning'}
+          className="min-w-0 flex-1"
+          t={t}
+        />
       </div>
     </aside>
   )
@@ -77,10 +109,10 @@ export function ImageBlock({ block }: { block: StudentBlockOf<'image'> }) {
         src={src}
         alt={block.alt}
         loading="lazy"
-        className="max-h-[32rem] w-full rounded-lg border object-contain"
+        className="max-h-[34rem] w-full rounded-[24px] bg-white object-contain"
       />
       {block.caption ? (
-        <figcaption className="text-muted-foreground text-xs">{block.caption}</figcaption>
+        <figcaption className="text-(--w-muted) px-1 text-sm">{block.caption}</figcaption>
       ) : null}
     </figure>
   )
@@ -286,14 +318,14 @@ export function AudioBlock({
   const src = useMediaSrc(block.assetId)
 
   return (
-    <div className="space-y-2">
+    <div className="stage-card on-card space-y-3">
       {/* Controls and nothing else: a lesson is not the place to reinvent a play button,
           and the browser's own is the one a student already knows how to use. */}
       <audio ref={element} src={src} controls preload="metadata" className="w-full" {...handlers} />
 
       {needsTap ? <TapToPlay label={t.live.tapToListen} onClick={tap} /> : null}
 
-      {block.caption ? <p className="text-muted-foreground text-xs">{block.caption}</p> : null}
+      {block.caption ? <p className="text-(--w-muted) text-sm">{block.caption}</p> : null}
 
       {block.transcript ? (
         <div>
@@ -302,15 +334,15 @@ export function AudioBlock({
           <button
             type="button"
             onClick={() => setState({ transcript: !transcript })}
-            className="text-muted-foreground hover:text-foreground text-xs underline underline-offset-4"
+            className="text-(--w-muted) hover:text-(--w-ink) text-sm underline underline-offset-4"
           >
             {transcript ? t.library.blocks.hideTranscript : t.library.blocks.showTranscript}
           </button>
 
           {transcript ? (
-            <p className="text-muted-foreground mt-2 whitespace-pre-wrap text-sm">
-              {block.transcript}
-            </p>
+            <div className="mt-4">
+              <Prose id={block.id} text={block.transcript} t={t} />
+            </div>
           ) : null}
         </div>
       ) : null}
@@ -345,9 +377,11 @@ function VideoFigure({
 }) {
   return (
     <figure className="space-y-2">
-      <div className="relative aspect-video overflow-hidden rounded-lg border">{children}</div>
+      <div className="bg-(--w-deep) relative aspect-video overflow-hidden rounded-[24px]">
+        {children}
+      </div>
       {block.caption ? (
-        <figcaption className="text-muted-foreground text-xs">{block.caption}</figcaption>
+        <figcaption className="text-(--w-muted) px-1 text-sm">{block.caption}</figcaption>
       ) : null}
     </figure>
   )
@@ -620,21 +654,29 @@ function SyncedVideo({ block, t }: { block: StudentBlockOf<'video'>; t: Messages
   )
 }
 
+/** Three windows with the light on, where a rule would only be a line. */
 export function DividerBlock() {
-  return <hr className="border-border" />
+  return (
+    <div role="separator" className="flex justify-center gap-2.5 py-1">
+      {[0, 1, 2].map((at) => (
+        <span key={at} className="bg-(--w-glow) h-3.5 w-2.5 rounded-[3px]" />
+      ))}
+    </div>
+  )
 }
 
 /**
  * A passage. Comprehension questions are separate blocks placed under it, so this one
- * carries no answer of its own — it is something to read before the questions start.
+ * carries no answer of its own — it is something to read before the questions start. A
+ * passage that is people talking is set as people talking.
  */
 export function ReadingBlock({ block, t }: { block: StudentBlockOf<'reading'>; t: Messages }) {
   const { element, handlers, needsTap, tap } = useSyncedAudio(block.id)
   const src = useMediaSrc(block.audioAssetId ?? '')
 
   return (
-    <article className="bg-muted/30 space-y-3 rounded-lg border p-4 sm:p-5">
-      {block.title ? <h3 className="text-base font-semibold">{block.title}</h3> : null}
+    <article className="stage-card on-card flex flex-col gap-4">
+      {block.title ? <h3 className="stage-title text-xl leading-snug">{block.title}</h3> : null}
 
       {/* Read-along: above the passage, because it is meant to be started before reading. */}
       {block.audioAssetId ? (
@@ -644,14 +686,28 @@ export function ReadingBlock({ block, t }: { block: StudentBlockOf<'reading'>; t
             src={src}
             controls
             preload="metadata"
-            className="h-9 w-full"
+            className="h-10 w-full"
             {...handlers}
           />
           {needsTap ? <TapToPlay label={t.live.tapToListen} onClick={tap} /> : null}
         </>
       ) : null}
 
-      <p className="whitespace-pre-wrap text-[15px] leading-7">{block.passage}</p>
+      <Passage id={block.id} text={block.passage} t={t} />
     </article>
+  )
+}
+
+/** The words of a passage: a conversation, a text to follow while it is read, or a bit of each. */
+export function Passage({ id, text, t }: { id: string; text: string; t: Messages }) {
+  const passages = passagesOf(text)
+  const only = passages.length === 1 ? passages[0] : undefined
+
+  if (only?.kind === 'dialogue') return <Dialogue id={id} lines={only.lines} t={t} />
+
+  return passages.every((passage) => passage.kind === 'prose') ? (
+    <ReadAlong id={id} text={text} t={t} />
+  ) : (
+    <Prose id={id} text={text} t={t} />
   )
 }

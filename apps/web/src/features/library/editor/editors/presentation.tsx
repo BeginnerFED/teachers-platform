@@ -11,22 +11,30 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { cn } from '@/lib/utils'
-import { CALLOUT_STYLE } from '../../blocks/presentation'
+import {
+  CALLOUT_STYLE,
+  dealtFrom,
+  DividerBlock,
+  HEADING_CLASS,
+  Passage,
+} from '../../blocks/presentation'
+import { Prose } from '../../stage/prose'
 import { extractYouTubeId, type EditorProps } from '../block-defaults'
 import { InlineText, InlineTextarea, SettingNumber, SettingToggle, Settings } from '../inline'
 import { MediaField } from '../media/media-field'
+import { Written } from '../written'
 
 /**
  * The blocks that say something, drawn exactly as the player draws them, with the words
  * typed straight into place. Compare each with its twin in blocks/presentation.tsx: the
- * classes on the text are the same classes.
+ * pieces are the same pieces.
  */
 
 export function HeadingEditor({ draft, onChange, t }: EditorProps<'heading'>) {
   const level = draft.level ?? 2
 
   return (
-    <div className="grid gap-1">
+    <div>
       <Settings>
         <span>{t.library.editor.fields.headingLevel}</span>
         <Select
@@ -48,7 +56,7 @@ export function HeadingEditor({ draft, onChange, t }: EditorProps<'heading'>) {
         onChange={(text) => onChange({ text })}
         placeholder={t.library.editor.blocks.heading}
         maxLength={200}
-        className={cn('font-semibold', level === 2 ? 'text-xl' : 'text-base')}
+        className={HEADING_CLASS[level]}
       />
     </div>
   )
@@ -56,22 +64,49 @@ export function HeadingEditor({ draft, onChange, t }: EditorProps<'heading'>) {
 
 export function TextEditor({ draft, onChange, t }: EditorProps<'text'>) {
   return (
-    <InlineTextarea
+    <Written
       value={draft.text ?? ''}
       onChange={(text) => onChange({ text, format: 'plain' })}
       placeholder={t.library.editor.fields.text}
       maxLength={5000}
-      className="text-[15px] leading-relaxed"
-    />
+      className="text-[1.0625rem] leading-relaxed"
+    >
+      <Prose id={draft.id} text={draft.text ?? ''} t={t} />
+    </Written>
   )
 }
 
 export function CalloutEditor({ draft, onChange, t }: EditorProps<'callout'>) {
   const tone = draft.tone ?? 'info'
   const { icon: Icon, className } = CALLOUT_STYLE[tone]
+  const dealt = dealtFrom(draft.title)
+
+  const title = (
+    <InlineText
+      value={draft.title ?? ''}
+      onChange={(next) => onChange({ title: next || undefined })}
+      placeholder={t.library.editor.fields.title}
+      maxLength={120}
+    />
+  )
+  const text = (
+    <Written
+      value={draft.text ?? ''}
+      onChange={(next) => onChange({ text: next })}
+      placeholder={t.library.editor.fields.text}
+      maxLength={2000}
+      className={dealt ? 'text-[15px] leading-relaxed' : 'text-[1.0625rem] leading-relaxed'}
+    >
+      {dealt ? (
+        <p className="whitespace-pre-line text-[15px] leading-relaxed">{draft.text}</p>
+      ) : (
+        <Prose id={draft.id} text={draft.text ?? ''} phrases={tone !== 'warning'} t={t} />
+      )}
+    </Written>
+  )
 
   return (
-    <div className="grid gap-1">
+    <div>
       <Settings>
         <span>{t.library.editor.fields.tone}</span>
         <Select
@@ -91,27 +126,25 @@ export function CalloutEditor({ draft, onChange, t }: EditorProps<'callout'>) {
         </Select>
       </Settings>
 
-      {/* The box the student sees, with the cursor inside it. */}
-      <aside className={cn('flex gap-3 rounded-lg border p-4', className)}>
-        <Icon className="mt-0.5 size-4 shrink-0" />
-
-        <div className="min-w-0 flex-1 space-y-1">
-          <InlineText
-            value={draft.title ?? ''}
-            onChange={(title) => onChange({ title: title || undefined })}
-            placeholder={t.library.editor.fields.title}
-            maxLength={120}
-            className="text-sm font-semibold"
-          />
-          <InlineTextarea
-            value={draft.text ?? ''}
-            onChange={(text) => onChange({ text })}
-            placeholder={t.library.editor.fields.text}
-            maxLength={2000}
-            className="text-foreground/90 text-sm leading-relaxed"
-          />
-        </div>
-      </aside>
+      {/* The box the student sees, with the cursor inside it. A title that numbers a card
+          deals it as one, here as there. */}
+      {dealt ? (
+        <aside className="stage-dealt">
+          <span className="stage-dealt-number" aria-hidden>
+            {dealt.number}
+          </span>
+          <div className="stage-type text-base font-semibold leading-snug">{title}</div>
+          <div className="mt-2">{text}</div>
+        </aside>
+      ) : (
+        <aside className={cn('stage-card', className)}>
+          <div className="stage-type mb-3 flex items-start gap-3 text-lg font-semibold leading-snug">
+            <Icon className="mt-0.5 size-5 shrink-0" />
+            {title}
+          </div>
+          {text}
+        </aside>
+      )}
     </div>
   )
 }
@@ -124,7 +157,7 @@ export function CalloutEditor({ draft, onChange, t }: EditorProps<'callout'>) {
  */
 export function ImageEditor({ draft, materialId, onChange, t }: EditorProps<'image'>) {
   return (
-    <div className="grid gap-1">
+    <div className="grid gap-1.5">
       <MediaField
         kind="image"
         materialId={materialId}
@@ -140,7 +173,7 @@ export function ImageEditor({ draft, materialId, onChange, t }: EditorProps<'ima
         onChange={(caption) => onChange({ caption: caption || undefined })}
         placeholder={t.library.editor.fields.caption}
         maxLength={300}
-        className="text-muted-foreground text-xs"
+        className="text-(--w-muted) text-sm"
       />
 
       <InlineText
@@ -148,7 +181,7 @@ export function ImageEditor({ draft, materialId, onChange, t }: EditorProps<'ima
         onChange={(alt) => onChange({ alt })}
         placeholder={t.library.editor.fields.alt}
         maxLength={300}
-        className="text-muted-foreground text-xs"
+        className="text-(--w-muted) text-sm"
       />
     </div>
   )
@@ -156,7 +189,7 @@ export function ImageEditor({ draft, materialId, onChange, t }: EditorProps<'ima
 
 export function AudioEditor({ draft, materialId, onChange, t }: EditorProps<'audio'>) {
   return (
-    <div className="grid gap-1">
+    <div className="stage-card on-card grid gap-3">
       <MediaField
         kind="audio"
         materialId={materialId}
@@ -171,7 +204,7 @@ export function AudioEditor({ draft, materialId, onChange, t }: EditorProps<'aud
         onChange={(caption) => onChange({ caption: caption || undefined })}
         placeholder={t.library.editor.fields.caption}
         maxLength={300}
-        className="text-muted-foreground text-xs"
+        className="text-(--w-muted) text-sm"
       />
 
       <InlineTextarea
@@ -179,7 +212,7 @@ export function AudioEditor({ draft, materialId, onChange, t }: EditorProps<'aud
         onChange={(transcript) => onChange({ transcript: transcript || undefined })}
         placeholder={t.library.editor.fields.transcript}
         maxLength={5000}
-        className="text-muted-foreground text-sm"
+        className="text-[15px] leading-relaxed"
       />
     </div>
   )
@@ -190,7 +223,7 @@ export function VideoEditor({ draft, onChange, t }: EditorProps<'video'>) {
   const playable = /^[\w-]{11}$/.test(videoId)
 
   return (
-    <div className="grid gap-2">
+    <div>
       <Settings>
         <SettingNumber
           label={t.library.editor.fields.start}
@@ -208,7 +241,7 @@ export function VideoEditor({ draft, onChange, t }: EditorProps<'video'>) {
 
       <figure className="space-y-2">
         {playable ? (
-          <div className="aspect-video overflow-hidden rounded-lg border">
+          <div className="bg-(--w-deep) aspect-video overflow-hidden rounded-[24px]">
             <iframe
               src={`https://www.youtube-nocookie.com/embed/${videoId}?rel=0`}
               title={draft.caption ?? 'Video'}
@@ -218,8 +251,8 @@ export function VideoEditor({ draft, onChange, t }: EditorProps<'video'>) {
             />
           </div>
         ) : (
-          <div className="bg-muted/40 text-muted-foreground flex aspect-video flex-col items-center justify-center gap-3 rounded-lg border border-dashed p-6 text-sm">
-            <VideoIcon className="size-5" />
+          <div className="on-deep flex aspect-video flex-col items-center justify-center gap-3 rounded-[24px] p-6">
+            <VideoIcon className="text-(--w-glow) size-7" />
             <InlineText
               value={videoId}
               // A pasted link is the common case; the id is what is stored.
@@ -237,7 +270,7 @@ export function VideoEditor({ draft, onChange, t }: EditorProps<'video'>) {
           onChange={(caption) => onChange({ caption: caption || undefined })}
           placeholder={t.library.editor.fields.caption}
           maxLength={300}
-          className="text-muted-foreground text-xs"
+          className="text-(--w-muted) text-sm"
         />
       </figure>
 
@@ -246,7 +279,7 @@ export function VideoEditor({ draft, onChange, t }: EditorProps<'video'>) {
           value={videoId}
           onChange={(value) => onChange({ provider: 'youtube', videoId: extractYouTubeId(value) })}
           label={t.library.editor.fields.videoId}
-          className="text-muted-foreground font-mono text-xs"
+          className="text-(--w-muted) mt-1 font-mono text-[13px]"
         />
       ) : null}
     </div>
@@ -254,7 +287,7 @@ export function VideoEditor({ draft, onChange, t }: EditorProps<'video'>) {
 }
 
 export function DividerEditor() {
-  return <hr className="border-border" />
+  return <DividerBlock />
 }
 
 export function ReadingEditor({ draft, materialId, onChange, t }: EditorProps<'reading'>) {
@@ -265,13 +298,13 @@ export function ReadingEditor({ draft, materialId, onChange, t }: EditorProps<'r
   const [readAlong, setReadAlong] = useState(draft.audioAssetId !== undefined)
 
   return (
-    <article className="bg-muted/30 space-y-3 rounded-lg border p-4 sm:p-5">
+    <article className="stage-card on-card flex flex-col gap-4">
       <InlineText
         value={draft.title ?? ''}
         onChange={(title) => onChange({ title: title || undefined })}
         placeholder={t.library.editor.fields.title}
         maxLength={200}
-        className="text-base font-semibold"
+        className="stage-title text-xl leading-snug"
       />
 
       {/* A passage with a recording of it is a different exercise from a passage, and both
@@ -298,14 +331,16 @@ export function ReadingEditor({ draft, materialId, onChange, t }: EditorProps<'r
         />
       ) : null}
 
-      <InlineTextarea
+      <Written
         value={draft.passage ?? ''}
         onChange={(passage) => onChange({ passage })}
         placeholder={t.library.editor.fields.passage}
         maxLength={20000}
         rows={3}
-        className="text-[15px] leading-7"
-      />
+        className="text-[1.0625rem] leading-[1.8]"
+      >
+        <Passage id={draft.id} text={draft.passage ?? ''} t={t} />
+      </Written>
     </article>
   )
 }

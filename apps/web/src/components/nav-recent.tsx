@@ -30,7 +30,13 @@ import {
   SidebarMenuItem,
   useSidebar,
 } from '@/components/ui/sidebar'
-import { useHydrated, useRecent, type RecentKind, type RecentPage } from '@/features/recent/recent'
+import {
+  rowFor,
+  useHydrated,
+  useRecent,
+  type RecentKind,
+  type RecentPage,
+} from '@/features/recent/recent'
 import type { Messages } from '@/messages'
 
 /** What a page that named itself looks like: the thing it is, whatever its address. */
@@ -115,7 +121,7 @@ export function NavRecent({ t }: { t: Messages }) {
 
                   return (
                     <SidebarMenuItem key={page.href}>
-                      <SidebarMenuButton asChild isActive={pathname === page.href}>
+                      <SidebarMenuButton asChild isActive={rowFor(pathname) === page.href}>
                         <Link
                           href={page.href}
                           title={page.title}

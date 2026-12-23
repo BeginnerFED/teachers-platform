@@ -1,13 +1,18 @@
 'use client'
 
 import { useState } from 'react'
-import { RefreshCwIcon, Volume2Icon } from 'lucide-react'
-import { Button } from '@/components/ui/button'
+import { ShuffleIcon } from 'lucide-react'
+import { hashString } from '@tp/shared'
 import { Textarea } from '@/components/ui/textarea'
-import { hashString } from '@/lib/random'
 import { cn } from '@/lib/utils'
+import { Stroke, VoiceNote } from '../../blocks/games'
 import { ExerciseShell } from '../../blocks/shell'
-import { TONE_CLASS } from '../../blocks/types'
+import { tileClass } from '../../blocks/types'
+import { WRITING } from '../../blocks/writing'
+import { hue } from '../../stage/palette'
+import { Bubble } from '../../stage/prose'
+import { onTheRight } from '../../stage/script'
+import { hush, say, useVoice } from '../../stage/voice'
 import { newId, segmentsToText, textToSegments, type EditorProps } from '../block-defaults'
 import { AddRow, RemoveRow } from '../fields'
 import { GapText } from '../gap-text'
@@ -24,6 +29,7 @@ export function MemoryMatchEditor({ draft, onChange, t }: EditorProps<'memory_ma
 
   return (
     <ExerciseShell
+      type="memory_match"
       label={t.library.blocks.memory}
       prompt={
         <InlineText
@@ -36,10 +42,10 @@ export function MemoryMatchEditor({ draft, onChange, t }: EditorProps<'memory_ma
     >
       {/* Both cards of every pair face up, side by side, the way the student will see
           them once found. */}
-      <ul className="space-y-2">
+      <ul className="flex flex-col gap-2">
         {pairs.map((pair) => (
           <li key={pair.id} className="grid grid-cols-[1fr_1fr_auto] items-stretch gap-2">
-            <div className="flex items-center justify-center rounded-md border p-3 text-center text-sm">
+            <div className="text-(--w-ink) flex min-h-14 items-center rounded-2xl bg-white px-3 py-2 font-semibold leading-snug">
               <InlineText
                 value={pair.a}
                 onChange={(a) => set(pair.id, { a })}
@@ -48,7 +54,7 @@ export function MemoryMatchEditor({ draft, onChange, t }: EditorProps<'memory_ma
                 className="text-center"
               />
             </div>
-            <div className="flex items-center justify-center rounded-md border p-3 text-center text-sm">
+            <div className="text-(--w-ink) flex min-h-14 items-center rounded-2xl bg-white px-3 py-2 font-semibold leading-snug">
               <InlineText
                 value={pair.b}
                 onChange={(b) => set(pair.id, { b })}
@@ -109,11 +115,10 @@ export function WordSearchEditor({ draft, onChange, t }: EditorProps<'word_searc
     })
   }
 
-  const placed = new Set(placements.flatMap((p) => p.cells.map((c) => `${c.r},${c.c}`)))
   const failed = (draft.words?.length ?? 0) > 0 && grid.length === 0
 
   return (
-    <div className="grid gap-2">
+    <div>
       <Settings>
         <SettingNumber
           label={t.library.editor.fields.gridSize}
@@ -130,12 +135,13 @@ export function WordSearchEditor({ draft, onChange, t }: EditorProps<'word_searc
           }}
           className="hover:text-foreground flex items-center gap-1"
         >
-          <RefreshCwIcon className="size-3" />
+          <ShuffleIcon className="size-3" />
           {t.library.editor.fields.regenerate}
         </button>
       </Settings>
 
       <ExerciseShell
+        type="word_search"
         label={t.library.blocks.wordSearch}
         prompt={
           <InlineText
@@ -146,42 +152,31 @@ export function WordSearchEditor({ draft, onChange, t }: EditorProps<'word_searc
           />
         }
       >
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
-          {/* The puzzle as the student gets it, with the answer lit up for the author. */}
+        <div className="@2xl:flex-row @2xl:items-start flex flex-col gap-6">
+          {/* The puzzle as the student gets it, with every word already found. */}
           {grid.length > 0 ? (
             <div
-              className="grid w-fit gap-0.5"
-              style={{ gridTemplateColumns: `repeat(${size}, minmax(0, 1fr))` }}
+              className="stage-letters cursor-default"
+              style={{ '--n': size } as React.CSSProperties}
             >
+              <svg viewBox={`0 0 ${size} ${size}`} className="stage-strokes" aria-hidden>
+                {placements.map((placement, at) => (
+                  <Stroke key={placement.word} cells={placement.cells} style={hue(at)} />
+                ))}
+              </svg>
               {grid.map((row, r) =>
-                row.map((letter, c) => (
-                  <div
-                    key={`${r},${c}`}
-                    className={cn(
-                      'flex size-7 items-center justify-center rounded-sm border text-xs font-medium uppercase sm:size-8 sm:text-sm',
-                      placed.has(`${r},${c}`)
-                        ? 'border-emerald-500/60 bg-emerald-500/15'
-                        : 'border-border bg-background text-muted-foreground',
-                    )}
-                  >
-                    {letter}
-                  </div>
-                )),
+                row.map((letter, c) => <span key={`${r},${c}`}>{letter}</span>),
               )}
             </div>
           ) : (
-            <div className="text-muted-foreground flex min-h-32 flex-1 items-center justify-center rounded-md border border-dashed p-4 text-center text-xs">
+            <div className="bg-(--w-paper) text-(--s-muted) flex min-h-40 flex-1 items-center justify-center rounded-[20px] p-5 text-center text-[15px]">
               {failed ? t.library.editor.fields.gridTooSmall : t.library.editor.fields.words}
             </div>
           )}
 
-          <div className="flex min-w-40 flex-col gap-1.5">
-            <p className="text-muted-foreground text-[11px] font-medium uppercase tracking-wide">
-              {t.library.editor.fields.words}
-            </p>
-
+          <div className="flex min-w-40 flex-1 flex-col gap-1.5">
             {rows.map((row, index) => (
-              <div key={index} className="flex items-center gap-1">
+              <div key={index} className="stage-word flex items-center gap-1 pr-1.5">
                 <InlineText
                   value={row}
                   onChange={(next) => {
@@ -192,7 +187,7 @@ export function WordSearchEditor({ draft, onChange, t }: EditorProps<'word_searc
                   }}
                   placeholder={t.library.editor.fields.addWord}
                   maxLength={12}
-                  className="font-mono text-sm uppercase"
+                  className="uppercase"
                 />
                 <RemoveRow
                   label={t.library.editor.fields.remove}
@@ -221,12 +216,14 @@ export function WordSearchEditor({ draft, onChange, t }: EditorProps<'word_searc
 
 export function DialogueOrderEditor({ draft, onChange, t }: EditorProps<'dialogue_order'>) {
   const lines = draft.lines ?? []
+  const onRight = onTheRight(lines.map((line) => line.speaker))
 
   const set = (id: string, patch: Partial<(typeof lines)[number]>) =>
     onChange({ lines: lines.map((l) => (l.id === id ? { ...l, ...patch } : l)) })
 
   return (
     <ExerciseShell
+      type="dialogue_order"
       label={t.library.blocks.dialogue}
       prompt={
         <InlineText
@@ -238,39 +235,47 @@ export function DialogueOrderEditor({ draft, onChange, t }: EditorProps<'dialogu
       }
       hint={t.library.blocks.dialogueHint}
     >
-      {/* Written in the order it is spoken; the student gets it shuffled. */}
-      <ol className="flex flex-col gap-1.5">
-        {lines.map((line, index) => (
-          <li
-            key={line.id}
-            className={cn(
-              'flex items-center gap-2 rounded-md border px-3 py-2 text-sm',
-              TONE_CLASS.idle,
-            )}
-          >
-            <span className="text-muted-foreground w-4 shrink-0 text-xs tabular-nums">
-              {index + 1}
-            </span>
-            <InlineText
-              value={line.speaker}
-              onChange={(speaker) => set(line.id, { speaker })}
-              placeholder={t.library.editor.fields.speaker}
-              maxLength={40}
-              className="w-28 shrink-0 font-semibold"
-            />
-            <InlineText
-              value={line.text}
-              onChange={(text) => set(line.id, { text })}
-              placeholder={t.library.editor.fields.line}
-              maxLength={300}
-            />
-            <RemoveRow
-              label={t.library.editor.fields.remove}
-              disabled={lines.length <= 2}
-              onClick={() => onChange({ lines: lines.filter((l) => l.id !== line.id) })}
-            />
-          </li>
-        ))}
+      {/* The conversation whole, in the order it is spoken; the student gets it in pieces. */}
+      <ol className="stage-slot flex flex-col gap-3 p-4">
+        {lines.map((line) => {
+          const right = onRight(line.speaker)
+
+          return (
+            <li
+              key={line.id}
+              className={cn('flex items-center gap-1', right && 'flex-row-reverse')}
+            >
+              <div className="min-w-0 flex-1">
+                <Bubble
+                  speaker={line.speaker}
+                  right={right}
+                  name={
+                    <InlineText
+                      value={line.speaker}
+                      onChange={(speaker) => set(line.id, { speaker })}
+                      placeholder={t.library.editor.fields.speaker}
+                      maxLength={40}
+                      className={cn('mx-0 w-auto min-w-[8ch]', right && 'text-right')}
+                    />
+                  }
+                >
+                  <InlineText
+                    value={line.text}
+                    onChange={(text) => set(line.id, { text })}
+                    placeholder={t.library.editor.fields.line}
+                    maxLength={300}
+                    className="w-auto min-w-[14ch] max-w-full"
+                  />
+                </Bubble>
+              </div>
+              <RemoveRow
+                label={t.library.editor.fields.remove}
+                disabled={lines.length <= 2}
+                onClick={() => onChange({ lines: lines.filter((l) => l.id !== line.id) })}
+              />
+            </li>
+          )
+        })}
       </ol>
 
       {lines.length < 12 ? (
@@ -290,23 +295,11 @@ export function DialogueOrderEditor({ draft, onChange, t }: EditorProps<'dialogu
 }
 
 export function DictationEditor({ draft, onChange, t }: EditorProps<'dictation'>) {
-  const [speaking, setSpeaking] = useState(false)
-
-  const listen = () => {
-    if (typeof window === 'undefined' || !('speechSynthesis' in window) || !draft.text) return
-
-    const utterance = new SpeechSynthesisUtterance(draft.text)
-    utterance.lang = 'en-US'
-    utterance.rate = draft.rate ?? 0.9
-    utterance.onend = () => setSpeaking(false)
-    utterance.onerror = () => setSpeaking(false)
-    window.speechSynthesis.cancel()
-    setSpeaking(true)
-    window.speechSynthesis.speak(utterance)
-  }
+  const voice = useVoice()
+  const speaking = voice.key === draft.id
 
   return (
-    <div className="grid gap-2">
+    <div>
       <Settings>
         <SettingNumber
           label={t.library.editor.fields.rate}
@@ -326,6 +319,7 @@ export function DictationEditor({ draft, onChange, t }: EditorProps<'dictation'>
       </Settings>
 
       <ExerciseShell
+        type="dictation"
         label={t.library.blocks.dictation}
         prompt={
           <InlineText
@@ -337,38 +331,38 @@ export function DictationEditor({ draft, onChange, t }: EditorProps<'dictation'>
         }
       >
         {/* What the voice will say — the one thing the student never reads. */}
-        <InlineTextarea
-          value={draft.text ?? ''}
-          onChange={(text) => onChange({ text })}
-          placeholder={t.library.editor.fields.dictationText}
-          maxLength={500}
-          className="mb-3 text-[15px] leading-relaxed"
-        />
+        <div className="on-glow mb-3 rounded-2xl px-4 py-3">
+          <InlineTextarea
+            value={draft.text ?? ''}
+            onChange={(text) => onChange({ text })}
+            placeholder={t.library.editor.fields.dictationText}
+            maxLength={500}
+            className="text-[1.0625rem] font-medium leading-relaxed"
+          />
+        </div>
 
-        <div className="mb-3 flex flex-wrap items-center gap-3">
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            disabled={speaking || !draft.text}
-            onClick={listen}
-            className="corner-brackets gap-2"
-          >
-            <Volume2Icon className={cn('size-4', speaking && 'animate-pulse')} />
-            {t.library.blocks.listen}
-          </Button>
-          <span className="text-muted-foreground text-xs tabular-nums">
+        <VoiceNote
+          id={draft.id}
+          speaking={speaking}
+          disabled={!voice.supported || !draft.text}
+          onPlay={() =>
+            speaking
+              ? hush()
+              : say({ key: draft.id, text: draft.text ?? '', rate: draft.rate ?? 0.9 })
+          }
+          t={t}
+        >
+          <span className="text-sm tabular-nums">
             {draft.plays
               ? `${draft.plays} ${t.library.blocks.listensLeft}`
               : t.library.editor.fields.unlimited}
           </span>
-        </div>
+        </VoiceNote>
 
         <Textarea
           disabled
           placeholder={t.library.blocks.dictationPlaceholder}
-          rows={3}
-          className="resize-none"
+          className={cn(WRITING, 'min-h-[7.1rem] resize-none')}
         />
       </ExerciseShell>
     </div>
@@ -383,7 +377,7 @@ export function SpeedRoundEditor({ draft, onChange, t }: EditorProps<'speed_roun
   )
 
   return (
-    <div className="grid gap-2">
+    <div>
       <Settings>
         <SettingNumber
           label={t.library.editor.fields.secondsPerItem}
@@ -400,6 +394,7 @@ export function SpeedRoundEditor({ draft, onChange, t }: EditorProps<'speed_roun
       </Settings>
 
       <ExerciseShell
+        type="speed_round"
         label={t.library.blocks.speedRound}
         prompt={
           <InlineText
@@ -410,10 +405,17 @@ export function SpeedRoundEditor({ draft, onChange, t }: EditorProps<'speed_roun
           />
         }
       >
-        <ol className="space-y-3">
+        <ol className="flex flex-col gap-2.5">
           {items.map((item, index) => (
-            <li key={item.id} className="flex items-start gap-2 rounded-md border p-3">
-              <span className="text-muted-foreground mt-2 w-4 shrink-0 text-xs tabular-nums">
+            <li
+              key={item.id}
+              className={cn(
+                tileClass(undefined),
+                // Paper lies on the dark here, so what is written on it is ink again.
+                'flex items-start gap-2.5 px-4 py-3 [--s-ink:var(--w-ink)] [--s-muted:var(--w-muted)]',
+              )}
+            >
+              <span className="text-(--s-muted) mt-2.5 w-4 shrink-0 text-[13px] tabular-nums">
                 {index + 1}
               </span>
               <div className="min-w-0 flex-1">

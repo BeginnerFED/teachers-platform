@@ -19,9 +19,12 @@ export type MaterialOwnerRow = Pick<Tables<'profiles'>, 'id' | 'full_name' | 'em
 export type MaterialRow = Tables<'materials'> & {
   /** Null only if the profile went missing, which the foreign key prevents. */
   owner: MaterialOwnerRow | null
-  /** PostgREST returns an aggregate as a one-element array, or empty for none. */
-  material_steps: { count: number }[]
-  /** Only asked for on the bin, where it is the one thing to weigh before purging. */
+  /** What its steps are called: how many there are, and what they say about the lesson. */
+  material_steps: Pick<Tables<'material_steps'>, 'title'>[]
+  /**
+   * Only asked for on the bin, where it is the one thing to weigh before purging. PostgREST
+   * returns an aggregate as a one-element array, or empty for none.
+   */
   assignments?: { count: number }[]
 }
 
@@ -147,7 +150,7 @@ export type MaterialsRepository = {
 }
 
 const OWNER = 'owner:profiles!materials_owner_id_fkey(id,full_name,email)'
-const SELECT = `*,${OWNER},material_steps(count)`
+const SELECT = `*,${OWNER},material_steps(title)`
 // The bin also counts the homework each lesson carries. Not on the shelf: there the
 // number would cost a subquery per card and answer a question nobody is asking.
 const SELECT_BINNED = `${SELECT},assignments(count)`

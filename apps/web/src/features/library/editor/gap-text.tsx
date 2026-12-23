@@ -2,6 +2,7 @@
 
 import { cn } from '@/lib/utils'
 import type { Messages } from '@/messages'
+import { gapClass } from '../blocks/writing'
 import { InlineTextarea } from './inline'
 
 type Token =
@@ -66,16 +67,17 @@ export function GapText({
   t: Messages
 }) {
   const tokens = tokenise(value)
+  const holed = tokens.some((token) => token.kind === 'gap')
 
   const replaceToken = (index: number, raw: string) =>
     onChange(tokens.map((token, i) => (i === index ? raw : token.raw)).join(''))
 
   return (
-    <div className="grid gap-2">
+    <div className="group/gaps grid gap-3">
       {/* The sentence as the student sees it, with the gaps drawn as the player draws
           them — and every word a button. */}
       {tokens.length > 0 ? (
-        <p className="text-[15px] leading-[2.4]">
+        <p className="text-[1.0625rem] leading-[2.6]">
           {tokens.map((token, index) => {
             if (token.kind === 'text') {
               return (
@@ -92,7 +94,7 @@ export function GapText({
                   type="button"
                   onClick={() => replaceToken(index, `[[${token.raw}]]`)}
                   title={t.library.editor.fields.clickToGap}
-                  className="hover:decoration-primary hover:bg-primary/5 rounded px-0.5 underline decoration-transparent decoration-dotted underline-offset-4 transition-colors"
+                  className="stage-tapword"
                 >
                   {token.raw}
                 </button>
@@ -106,16 +108,16 @@ export function GapText({
                 onClick={() => replaceToken(index, token.answers[0] ?? '')}
                 title={t.library.editor.fields.remove}
                 className={cn(
-                  'border-primary hover:bg-primary/10 mx-1 inline-block min-w-[6ch] border-b-2 px-1 text-center transition-colors',
-                  token.answers.length === 0 && 'border-destructive',
+                  gapClass(
+                    token.answers.length === 0 ? 'wrong' : undefined,
+                    token.answers[0] ?? '',
+                  ),
+                  'inline-block min-w-[7ch] cursor-pointer',
                 )}
               >
-                {token.answers[0] ?? '·'}
+                {token.answers[0] ?? '\u00a0'}
                 {token.answers.length > 1 ? (
-                  <span className="text-muted-foreground text-xs">
-                    {' '}
-                    +{token.answers.length - 1}
-                  </span>
+                  <span className="ml-1.5 text-xs font-normal">+{token.answers.length - 1}</span>
                 ) : null}
               </button>
             )
@@ -128,10 +130,17 @@ export function GapText({
         onChange={onChange}
         placeholder={placeholder}
         rows={tokens.length > 0 ? 1 : 2}
-        className="text-muted-foreground font-mono text-xs"
+        className="text-(--s-muted) font-mono text-[13px] leading-relaxed"
       />
 
-      <p className="text-muted-foreground text-xs">
+      {/* Said to whoever has yet to make a gap, or is in the middle of it — not seven times
+          over in a list of seven sentences. */}
+      <p
+        className={cn(
+          'text-(--s-muted) text-[13px]',
+          holed && 'hidden group-focus-within/gaps:block',
+        )}
+      >
         {t.library.editor.fields.clickToGap} {t.library.editor.fields.gapHint}
       </p>
     </div>

@@ -196,6 +196,8 @@ export function answerableUnits(block: Block): string[] {
     case 'reading':
     case 'memory_match':
     case 'hangman':
+    case 'role_play':
+    case 'wheel':
     case 'heading':
     case 'text':
     case 'callout':
@@ -446,6 +448,8 @@ function correctUnits(block: ExerciseBlock, answer: unknown): Record<string, boo
     case 'reading':
     case 'memory_match':
     case 'hangman':
+    case 'role_play':
+    case 'wheel':
       return {}
   }
 }

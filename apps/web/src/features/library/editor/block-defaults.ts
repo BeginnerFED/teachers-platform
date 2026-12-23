@@ -1,4 +1,4 @@
-import type { BlockDraft, BlockOfType, BlockType } from '@tp/shared'
+import type { BlockDraft, BlockOfType, BlockType, RoleMood } from '@tp/shared'
 import type { Messages } from '@/messages'
 
 /**
@@ -22,6 +22,21 @@ export type EditorProps<T extends BlockType> = {
 /** Generated in the browser: the editor has to be able to name a thing before it is saved. */
 export const uid = () => crypto.randomUUID()
 const short = () => uid().slice(0, 8)
+
+/** A line for the student to say. The first of a turn is taken for the good one. */
+export const newRoleChoice = (best: boolean) => ({
+  id: short(),
+  text: '',
+  mood: (best ? 'happy' : 'cross') as RoleMood,
+  best,
+})
+
+export const newRoleTurn = () => ({
+  id: short(),
+  says: '',
+  mood: 'calm' as RoleMood,
+  choices: [newRoleChoice(true), newRoleChoice(false)],
+})
 
 /**
  * What a block looks like the moment it is added. As close to complete as it can be
@@ -149,6 +164,10 @@ export function newBlockDraft(type: BlockType): BlockDraft {
         size: 5,
         placements: [],
       }
+    case 'role_play':
+      return { ...base, character: '', turns: [newRoleTurn()] }
+    case 'wheel':
+      return { ...base, items: Array.from({ length: 5 }, () => ({ id: short(), text: '' })) }
   }
 }
 

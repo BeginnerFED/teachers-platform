@@ -1,17 +1,28 @@
 import { z } from 'zod'
-import { LEVELS } from '../constants'
+import { LEVELS, type Level } from '../constants'
+import type { World } from '../worlds'
 import {
   calloutBlock,
+  categorizeBlock,
+  dialogueOrderBlock,
+  dictationBlock,
   dividerBlock,
   flashcardsBlock,
   freeWritingBlock,
   gapFillBlock,
   headingBlock,
   matchingBlock,
+  memoryMatchBlock,
   multipleChoiceBlock,
+  quizGameBlock,
   readingBlock,
+  rolePlayBlock,
+  sentenceBuilderBlock,
+  speedRoundBlock,
+  spotMistakeBlock,
   textBlock,
   trueFalseBlock,
+  wheelBlock,
 } from './blocks'
 
 export const AI_USAGE_KINDS = ['lesson_draft', 'homework_feedback'] as const
@@ -93,9 +104,33 @@ export const aiUsageStatusSchema = z.strictObject({
 export type AiUsageStatus = z.infer<typeof aiUsageStatusSchema>
 
 /**
- * Blocks the model may author directly. Asset-backed blocks need an uploaded asset, while
- * generated grids and puzzles need deterministic builders, so neither belongs in this
- * endpoint. The returned blocks are complete and can be shown in the editor immediately.
+ * The stories a lesson can be told as. Each is a run of pages that is known to work —
+ * somebody to talk to, a game, a turn for the worse, something to write at the end — and
+ * the teacher's topic is what the story is about.
+ */
+export const LESSON_SHAPES = ['shift', 'mystery', 'show', 'interview', 'chaos', 'day'] as const
+export type LessonShape = (typeof LESSON_SHAPES)[number]
+
+/**
+ * Of each there is one already told, which a lesson can begin with at once: the level it is
+ * told at, and the place it happens in.
+ */
+export const READY_STORIES: Record<LessonShape, { level: Level; world: World }> = {
+  shift: { level: 'A2', world: 'hotel' },
+  mystery: { level: 'B1', world: 'cafe' },
+  show: { level: 'A2', world: 'studio' },
+  interview: { level: 'B1', world: 'office' },
+  chaos: { level: 'A2', world: 'train' },
+  day: { level: 'A1', world: 'sea' },
+}
+
+/** As many pages as a proposal may have. */
+export const AI_LESSON_MAX_STEPS = 12
+
+/**
+ * Blocks a proposal may hold. Asset-backed blocks need an uploaded asset, while generated
+ * grids and puzzles need deterministic builders, so neither belongs in this endpoint. The
+ * returned blocks are complete and can be shown in the editor immediately.
  */
 export const AI_LESSON_BLOCK_TYPES = [
   'heading',
@@ -109,6 +144,16 @@ export const AI_LESSON_BLOCK_TYPES = [
   'flashcards',
   'reading',
   'free_writing',
+  'role_play',
+  'wheel',
+  'memory_match',
+  'quiz_game',
+  'speed_round',
+  'spot_mistake',
+  'dialogue_order',
+  'dictation',
+  'categorize',
+  'sentence_builder',
 ] as const
 
 // The regular editor schemas still understand legacy point weights. AI-authored drafts do
@@ -137,6 +182,44 @@ const aiGapFillBlock = z
     path: ['segments'],
   })
 
+// Zod cannot leave a field out of a schema that carries a rule of its own, so these are
+// put together again from their fields, with the same rules.
+const { points: _quizPoints, ...aiQuizShape } = quizGameBlock.shape
+const aiQuizGameBlock = z
+  .object(aiQuizShape)
+  .refine(
+    (block) =>
+      block.questions.every((question) =>
+        question.options.some((option) => option.id === question.correctId),
+      ),
+    { message: 'Every question needs its correct option present', path: ['questions'] },
+  )
+
+const { points: _speedPoints, ...aiSpeedShape } = speedRoundBlock.shape
+const aiSpeedRoundBlock = z
+  .object(aiSpeedShape)
+  .refine((block) => block.items.every((item) => item.segments.some((s) => s.kind === 'gap')), {
+    message: 'Every item needs a gap',
+    path: ['items'],
+  })
+
+const { points: _spotPoints, ...aiSpotShape } = spotMistakeBlock.shape
+const aiSpotMistakeBlock = z
+  .object(aiSpotShape)
+  .refine((block) => block.items.every((item) => item.wrongIndex < item.words.length), {
+    message: 'wrongIndex must point at one of the words',
+    path: ['items'],
+  })
+
+const { points: _sortPoints, ...aiSortShape } = categorizeBlock.shape
+const aiCategorizeBlock = z
+  .object(aiSortShape)
+  .refine(
+    (block) =>
+      block.items.every((item) => block.categories.some((group) => group.id === item.categoryId)),
+    { message: 'Every item needs a category that exists', path: ['items'] },
+  )
+
 export const aiLessonBlockSchema = z.discriminatedUnion('type', [
   headingBlock,
   textBlock,
@@ -149,6 +232,16 @@ export const aiLessonBlockSchema = z.discriminatedUnion('type', [
   flashcardsBlock.omit({ points: true }),
   readingBlock.omit({ audioAssetId: true, points: true }),
   freeWritingBlock.omit({ points: true }),
+  rolePlayBlock.omit({ points: true }),
+  wheelBlock.omit({ points: true }),
+  memoryMatchBlock.omit({ points: true }),
+  aiQuizGameBlock,
+  aiSpeedRoundBlock,
+  aiSpotMistakeBlock,
+  dialogueOrderBlock.omit({ points: true }),
+  dictationBlock.omit({ points: true }),
+  aiCategorizeBlock,
+  sentenceBuilderBlock.omit({ points: true }),
 ])
 
 export type AiLessonBlock = z.infer<typeof aiLessonBlockSchema>
@@ -158,10 +251,14 @@ export const generateLessonDraftBody = z.strictObject({
   instructions: z.string().trim().min(1).max(2000).optional(),
   targetLanguage: z.string().trim().min(2).max(80),
   level: z.enum(LEVELS),
-  stepCount: z.number().int().min(1).max(8),
+  /** Which story it is told as. */
+  shape: z.enum(LESSON_SHAPES).default('shift'),
+  stepCount: z.number().int().min(1).max(AI_LESSON_MAX_STEPS),
 })
 
 export type GenerateLessonDraftBody = z.infer<typeof generateLessonDraftBody>
+
+export const lessonShapeParam = z.object({ shape: z.enum(LESSON_SHAPES) })
 
 export const generatedLessonStepSchema = z.strictObject({
   title: z.string().trim().min(1).max(200),
@@ -175,7 +272,7 @@ export const generatedLessonContentSchema = z.strictObject({
   title: z.string().trim().min(1).max(200),
   description: z.string().trim().max(1000),
   tags: z.array(z.string().trim().min(1).max(40)).max(10),
-  steps: z.array(generatedLessonStepSchema).min(1).max(8),
+  steps: z.array(generatedLessonStepSchema).min(1).max(AI_LESSON_MAX_STEPS),
 })
 
 export type GeneratedLessonContent = z.infer<typeof generatedLessonContentSchema>

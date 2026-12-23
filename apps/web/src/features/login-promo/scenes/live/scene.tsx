@@ -4,10 +4,10 @@ import { CheckIcon, ChevronLeftIcon, ChevronRightIcon, UsersIcon } from 'lucide-
 import type { ReactNode } from 'react'
 import { buttonVariants } from '@/components/ui/button'
 import { Progress } from '@/components/ui/progress'
-import { ExerciseShell } from '@/features/library/blocks/shell'
 import { PALETTE } from '@/features/live/palette'
 import { cn } from '@/lib/utils'
 import { useAt, useCue } from '../../engine/clock'
+import { ExerciseCard } from '../../engine/exercise-card'
 import { EASE } from '../../engine/motion'
 import { PromoPointer } from '../../engine/pointer'
 import { SceneFrame } from '../../engine/scene-frame'
@@ -181,7 +181,7 @@ function Board({ copy }: { copy: LiveCopy }) {
         <div className="flex flex-col gap-5">
           {/* The board is the page's own surface, so on the panel it takes the page's
               white; its compact padding leaves the room row its air above the board. */}
-          <ExerciseShell label={copy.fillGaps} prompt={LESSON.prompt} className="bg-card sm:p-4">
+          <ExerciseCard label={copy.fillGaps} prompt={LESSON.prompt} className="bg-card sm:p-4">
             <p className="text-[15px] leading-[2.4]">
               <span className="whitespace-pre-wrap">Could I </span>
               <Gap
@@ -205,7 +205,7 @@ function Board({ copy }: { copy: LiveCopy }) {
               />
               <span className="whitespace-pre-wrap">?</span>
             </p>
-          </ExerciseShell>
+          </ExerciseCard>
         </div>
 
         {marked ? <Verdict copy={copy} /> : null}

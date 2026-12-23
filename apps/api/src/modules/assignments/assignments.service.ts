@@ -154,7 +154,7 @@ export function createAssignmentsService({
       // way to hand it in, and giving the lesson again once it has steps would be skipped as
       // "already given". Named apart from the other refusal here, because the teacher can
       // act on it: add a step.
-      if ((material.material_steps[0]?.count ?? 0) === 0) {
+      if (material.material_steps.length === 0) {
         throw new RuleViolationError('A lesson needs at least one step before it can be given', {
           reason: 'empty_lesson',
         })

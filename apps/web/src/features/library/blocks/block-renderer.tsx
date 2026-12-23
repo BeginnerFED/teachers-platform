@@ -28,6 +28,7 @@ import {
   TextBlock,
   VideoBlock,
 } from './presentation'
+import { RolePlayBlock, WheelBlock } from './talk'
 import { GapFillBlock, FreeWritingBlock } from './writing'
 
 /**
@@ -66,9 +67,9 @@ export function BlockRenderer({
     case 'heading':
       return <HeadingBlock block={block} />
     case 'text':
-      return <TextBlock block={block} />
+      return <TextBlock block={block} t={t} />
     case 'callout':
-      return <CalloutBlock block={block} />
+      return <CalloutBlock block={block} t={t} />
     case 'image':
       return <ImageBlock block={block} />
     case 'audio':
@@ -120,5 +121,10 @@ export function BlockRenderer({
       return <HighlightWordsBlock block={block} {...shared} />
     case 'crossword':
       return <CrosswordBlock block={block} {...shared} />
+
+    case 'role_play':
+      return <RolePlayBlock block={block} {...shared} />
+    case 'wheel':
+      return <WheelBlock block={block} {...shared} />
   }
 }

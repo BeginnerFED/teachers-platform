@@ -11,6 +11,7 @@ import {
   BreadcrumbPage,
   BreadcrumbSeparator,
 } from '@/components/ui/breadcrumb'
+import { cn } from '@/lib/utils'
 import type { Messages } from '@/messages'
 
 type Crumb = { label: string; href?: string }
@@ -23,6 +24,9 @@ type Crumb = { label: string; href?: string }
  * Every entry but the last is a link. That is what makes this the way back from a lesson,
  * and what lets the lesson page keep its heading exactly where every other page keeps
  * one instead of spending a row on "← Library" above it.
+ *
+ * On a phone there is one line for it, so only the last two are said; the arrow beside it
+ * goes the rest of the way.
  */
 export function AppBreadcrumb({ t }: { t: Messages }) {
   const pathname = usePathname()
@@ -33,8 +37,10 @@ export function AppBreadcrumb({ t }: { t: Messages }) {
       <BreadcrumbList>
         {trail.map((crumb, index) => (
           <Fragment key={`${index}-${crumb.label}`}>
-            {index > 0 ? <BreadcrumbSeparator /> : null}
-            <BreadcrumbItem>
+            {index > 0 ? (
+              <BreadcrumbSeparator className={cn(index < trail.length - 1 && 'max-sm:hidden')} />
+            ) : null}
+            <BreadcrumbItem className={cn(index < trail.length - 2 && 'max-sm:hidden')}>
               {crumb.href ? (
                 <BreadcrumbLink asChild>
                   <Link href={crumb.href}>{crumb.label}</Link>

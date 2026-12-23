@@ -34,6 +34,7 @@ import {
   TextEditor,
   VideoEditor,
 } from './editors/presentation'
+import { RolePlayEditor, WheelEditor } from './editors/talk'
 import { FreeWritingEditor, GapFillEditor } from './editors/writing'
 
 /**
@@ -114,5 +115,9 @@ export function BlockEditor({
       return <HighlightWordsEditor {...as<'highlight_words'>()} />
     case 'crossword':
       return <CrosswordEditor {...as<'crossword'>()} />
+    case 'role_play':
+      return <RolePlayEditor {...as<'role_play'>()} />
+    case 'wheel':
+      return <WheelEditor {...as<'wheel'>()} />
   }
 }

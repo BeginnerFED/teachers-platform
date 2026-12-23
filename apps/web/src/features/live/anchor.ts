@@ -1,8 +1,7 @@
 'use client'
 
 import type { LiveSelectionPart } from '@tp/shared'
-import { SELECTION_PARTS_MAX } from '@tp/shared'
-import { hashString } from '@/lib/random'
+import { hashString, SELECTION_PARTS_MAX } from '@tp/shared'
 
 /**
  * How a piece of text is named across screens.

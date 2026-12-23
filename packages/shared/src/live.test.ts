@@ -261,6 +261,38 @@ const EVERY_BLOCK: Record<BlockType, Block> = {
       { id: 'e2', r: 0, c: 2, dir: 'down' },
     ],
   }),
+  role_play: block({
+    id: 'rp',
+    type: 'role_play',
+    character: 'Mr Novak',
+    turns: [
+      {
+        id: 't1',
+        says: 'Good evening.',
+        choices: [
+          { id: 'c1', text: 'Good evening, sir.' },
+          { id: 'c2', text: 'What?' },
+        ],
+      },
+      {
+        id: 't2',
+        says: 'I have a booking.',
+        choices: [
+          { id: 'c3', text: 'May I have your name, please?' },
+          { id: 'c4', text: 'Name.' },
+        ],
+      },
+    ],
+  }),
+  wheel: block({
+    id: 'wh',
+    type: 'wheel',
+    items: [
+      { id: 'w1', text: 'Your best holiday?' },
+      { id: 'w2', text: 'Your worst hotel?' },
+      { id: 'w3', text: 'Sea or mountains?' },
+    ],
+  }),
 }
 
 /**
@@ -294,6 +326,8 @@ const PLAYED_UI: Partial<Record<BlockType, Record<string, unknown>>> = {
   speed_round: { started: true, index: 1, startedAt: 1 },
   hangman: { guessed: ['A'] },
   audio: { transcript: true },
+  role_play: { started: true, turn: 0, picks: ['c1'] },
+  wheel: { asked: ['w2'] },
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -457,6 +491,21 @@ const JUNK: Partial<Record<BlockType, Write[]>> = {
     ['ui', 'transcript', 1],
     ['ui', undefined, { transcript: true, open: true }],
   ],
+  role_play: [
+    ['ui', 'started', 1],
+    ['ui', 'turn', 3],
+    // A line from another turn, one nobody wrote, and more lines than there are turns.
+    ['ui', 'picks', ['c3']],
+    ['ui', 'picks', ['c9']],
+    ['ui', 'picks', ['c1', 'c3', 'c1']],
+    ['ui', 'picks', 'c1'],
+    ['answers', undefined, ['c1']],
+  ],
+  wheel: [
+    ['ui', 'asked', ['w9']],
+    ['ui', 'asked', ['w1', 'w1']],
+    ['ui', 'asked', 'w1'],
+  ],
 }
 
 /**
@@ -529,6 +578,9 @@ describe('liveBlockValueFits', () => {
     expect(fits('hangman', ['ui', 'guessed', [...'ZYXWVUTSRQPONMLKJIHGFEDCBA']])).toBe(true)
     expect(fits('quiz_game', ['ui', 'index', 1])).toBe(true)
     expect(fits('speed_round', ['ui', 'index', 2])).toBe(true)
+    expect(fits('role_play', ['ui', 'turn', 2])).toBe(true)
+    expect(fits('role_play', ['ui', 'picks', ['c2', 'c3']])).toBe(true)
+    expect(fits('wheel', ['ui', 'asked', ['w3', 'w1', 'w2']])).toBe(true)
     // And an empty list, which is what unticking, or taking every token back, leaves.
     expect(fits('multiple_choice', ['answers', undefined, []])).toBe(true)
     expect(fits('sentence_builder', ['answers', undefined, []])).toBe(true)

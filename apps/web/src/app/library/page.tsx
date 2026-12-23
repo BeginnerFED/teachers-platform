@@ -83,7 +83,7 @@ export default async function LibraryPage({ searchParams }: PageProps<'/library'
   return (
     <>
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="flex flex-col gap-1">
+        <div className="flex min-w-0 flex-1 flex-col gap-1">
           <h1 className="flex items-baseline gap-2 text-2xl font-semibold tracking-tight">
             {t.library.title}
             <span className="text-muted-foreground text-lg font-normal tabular-nums">

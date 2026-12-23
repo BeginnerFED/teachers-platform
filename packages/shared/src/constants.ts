@@ -37,6 +37,8 @@ export const ACTIVITY_TYPES = [
   'spot_mistake',
   'highlight_words',
   'crossword',
+  'role_play',
+  'wheel',
 ] as const
 export type ActivityType = (typeof ACTIVITY_TYPES)[number]
 

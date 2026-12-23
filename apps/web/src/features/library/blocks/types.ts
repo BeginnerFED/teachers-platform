@@ -143,13 +143,33 @@ export function toneFor(result: BlockResult | undefined, unitId: string): Tone {
 }
 
 /**
- * Border and background for a tappable answer row. Kept in one place because five block
- * types draw the same thing, and five slightly different greens is how a page starts to
- * look homemade.
+ * How a thing that can be tapped shows what has happened to it. Kept in one place because
+ * most block types draw one, and five slightly different greens is how a page starts to
+ * look homemade. The colours themselves are the stage's — see `stage.css`.
  */
 export const TONE_CLASS: Record<'correct' | 'wrong' | 'idle' | 'chosen', string> = {
-  correct: 'border-emerald-500/60 bg-emerald-500/10 text-foreground',
-  wrong: 'border-destructive/60 bg-destructive/10 text-foreground',
-  chosen: 'border-primary bg-primary/5 text-foreground',
-  idle: 'border-border hover:border-foreground/25 hover:bg-muted/50',
+  correct: 'stage-tile is-correct',
+  wrong: 'stage-tile is-wrong',
+  chosen: 'stage-tile is-chosen',
+  idle: 'stage-tile',
+}
+
+/** The class for a tile, from what is known about it. */
+export const tileClass = (tone: Tone, chosen = false) =>
+  tone ? TONE_CLASS[tone] : chosen ? TONE_CLASS.chosen : TONE_CLASS.idle
+
+/**
+ * How much of a crossword's square has letters in it, from its cells as "row,column". The
+ * words rarely fill it, and the rows nobody writes in are rows to scroll past.
+ */
+export function boardOf(cells: Iterable<string>): { rows: number; cols: number } {
+  let rows = 0
+  let cols = 0
+  for (const cell of cells) {
+    const [r = 0, c = 0] = cell.split(',').map(Number)
+    rows = Math.max(rows, r + 1)
+    cols = Math.max(cols, c + 1)
+  }
+
+  return { rows, cols }
 }

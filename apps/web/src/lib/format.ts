@@ -20,6 +20,11 @@ export function formatJoinedAt(iso: string, locale: string): string {
   }).format(new Date(iso))
 }
 
+/** "Part 2", "room 412": in a heading, a number stays on the line of the word it numbers. */
+export function unbroken(title: string): string {
+  return title.replace(/(\p{L}) (?=\d)/gu, '$1\u00a0')
+}
+
 /** Two letters for an avatar with no picture behind it. */
 export function initials(name: string): string {
   return name

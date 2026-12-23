@@ -3,12 +3,14 @@
 import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 import {
+  AI_LESSON_MAX_STEPS,
   assetIdParam,
   binSelectionBody,
   checkAnswersBody,
   createStepBody,
   createUploadBody,
   generateLessonDraftBody,
+  lessonShapeParam,
   materialIdParam,
   reorderStepsBody,
   replaceLessonWithAiDraftBody,
@@ -20,6 +22,8 @@ import {
   type AiDraftMaterialMetadata,
   type GenerateLessonDraftBody,
   type GeneratedLessonDraft,
+  type LessonShape,
+  type Level,
   type MaterialAsset,
   type MaterialStep,
   type StepCheckResult,
@@ -411,6 +415,78 @@ export async function replaceLessonWithAiDraft(
     return { steps, error: null }
   } catch (error) {
     if (error instanceof ApiError) return { steps: null, error: changeError(error) }
+
+    throw error
+  }
+}
+
+/** What an empty lesson is to become: which story, and what about if not ours. */
+export type StoryRequest = { shape: LessonShape; topic: string; level: Level }
+
+/**
+ * Fills an empty lesson with a story: one of ours, or one written about the teacher's own
+ * topic. A name the teacher has already given the lesson stays. So does a page somebody has
+ * begun in it meanwhile: the lesson is then left alone, and comes back as it is.
+ */
+export async function beginWithStory(
+  materialId: string,
+  { shape, topic, level }: StoryRequest,
+): Promise<{ steps: MaterialStep[] | null; error: string | null; limit: AiLimitDetails | null }> {
+  const params = materialIdParam.safeParse({ materialId })
+  const story = lessonShapeParam.safeParse({ shape })
+  const wanted = topic
+    ? generateLessonDraftBody.safeParse({
+        topic,
+        level,
+        shape,
+        targetLanguage: 'English',
+        stepCount: AI_LESSON_MAX_STEPS,
+      })
+    : null
+
+  if (!params.success || !story.success || wanted?.success === false) {
+    return { steps: null, error: 'validation_failed', limit: null }
+  }
+
+  try {
+    const [api, t] = await Promise.all([getApi(), getMessages()])
+    const draft = await unwrap(
+      wanted
+        ? await api.v1.ai['lesson-drafts'].$post({ json: wanted.data })
+        : await api.v1.ai.stories[':shape'].$get({ param: story.data }),
+    )
+
+    // Read only now: a story takes a while to write, and the lesson may have been given its
+    // name in that time.
+    const lesson = await unwrap(await api.v1.materials[':materialId'].$get({ param: params.data }))
+    if (lesson.steps.length > 0) return { steps: lesson.steps, error: null, limit: null }
+
+    const { title, description, tags } = lesson
+    const steps = await unwrap(
+      await api.v1.materials[':materialId']['ai-draft'].$post({
+        param: params.data,
+        json: {
+          expectedMetadata: { title, description, level: lesson.level, tags },
+          originalSteps: [],
+          draft: {
+            ...draft,
+            title: title === t.library.edit.untitled ? draft.title : title,
+            description: description || draft.description,
+            tags: tags.length > 0 ? tags : draft.tags,
+          },
+        },
+      }),
+    )
+
+    return { steps, error: null, limit: null }
+  } catch (error) {
+    if (error instanceof ApiError) {
+      return {
+        steps: null,
+        error: changeError(error),
+        limit: readAiActionFailure(error)?.limit ?? null,
+      }
+    }
 
     throw error
   }

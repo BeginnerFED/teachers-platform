@@ -15,7 +15,7 @@ const source = {
   description: null,
   level: 'A2',
   tags: [],
-  material_steps: [{ count: 1 }],
+  material_steps: [{ title: null }],
 } as unknown as MaterialRow
 
 const copy = { ...source, id: 'copy', owner_id: 'teacher', visibility: 'private' } as MaterialRow

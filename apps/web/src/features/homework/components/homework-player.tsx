@@ -115,7 +115,6 @@ export function HomeworkPlayer({ assignment, t }: { assignment: AssignmentDetail
         draft.reconcile(next)
         setSubmitted(next)
         setConfirming(null)
-        toast.success(revising ? t.homework.revision.submitted : t.homework.submitted)
         router.refresh()
       } catch {
         toast.error(t.homework.failed)
@@ -130,7 +129,7 @@ export function HomeworkPlayer({ assignment, t }: { assignment: AssignmentDetail
 
     return (
       <div className="flex flex-col gap-6">
-        <div className="mx-auto w-full max-w-3xl rounded-lg border p-4 text-sm">
+        <div className="w-full rounded-2xl border p-4 text-sm">
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
             <CheckIcon
               className={cn('size-4', reviewed ? 'text-emerald-600' : 'text-muted-foreground')}
@@ -155,6 +154,7 @@ export function HomeworkPlayer({ assignment, t }: { assignment: AssignmentDetail
             Object.entries(current.steps).map(([id, step]) => [id, step.answers]),
           )}
           results={current.results}
+          handedIn={submitted !== null}
           readOnly
           reviewed={current.status === 'graded'}
           compactHeader
@@ -167,7 +167,7 @@ export function HomeworkPlayer({ assignment, t }: { assignment: AssignmentDetail
   return (
     <>
       {revising ? (
-        <div className="mx-auto w-full max-w-3xl rounded-lg border border-violet-200 bg-violet-50/70 p-4 text-violet-950 dark:border-violet-900 dark:bg-violet-950/30 dark:text-violet-100">
+        <div className="w-full rounded-2xl border border-violet-200 bg-violet-50/70 p-4 text-violet-950 dark:border-violet-900 dark:bg-violet-950/30 dark:text-violet-100">
           <div className="flex items-start gap-3">
             <MessageSquareTextIcon className="mt-0.5 size-4 shrink-0 text-violet-600 dark:text-violet-300" />
             <div className="min-w-0 space-y-1">
@@ -179,7 +179,7 @@ export function HomeworkPlayer({ assignment, t }: { assignment: AssignmentDetail
       ) : null}
 
       <div
-        className="mx-auto flex w-full max-w-3xl items-center justify-end gap-2 text-xs"
+        className="flex w-full items-center justify-end gap-2 text-xs"
         role="status"
         aria-live="polite"
       >

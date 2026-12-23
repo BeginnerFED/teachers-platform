@@ -1,4 +1,4 @@
-import { generateLessonDraftBody } from '@tp/shared'
+import { generateLessonDraftBody, lessonShapeParam } from '@tp/shared'
 import { getAuth } from '../../http/context'
 import { factory } from '../../http/factory'
 import { validate } from '../../http/validate'
@@ -25,6 +25,17 @@ export const getAiUsage = factory.createHandlers(
     c.header('Cache-Control', 'private, no-store')
 
     return c.json({ data })
+  },
+)
+
+export const getStoryLesson = factory.createHandlers(
+  requireAuth,
+  requireRole('admin', 'teacher'),
+  validate('param', lessonShapeParam),
+  (c) => {
+    c.header('Cache-Control', 'private, no-store')
+
+    return c.json({ data: aiService.storyLesson(c.req.valid('param').shape) })
   },
 )
 

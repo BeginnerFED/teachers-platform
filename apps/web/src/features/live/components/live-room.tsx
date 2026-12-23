@@ -572,7 +572,7 @@ export function LiveRoom({
           onPointerMove={onPointerMove}
           onPointerLeave={() => sendCursor(null)}
           className={cn(
-            'relative rounded-xl transition-shadow',
+            'relative rounded-[28px] transition-shadow',
             followed && 'ring-2 ring-offset-4',
           )}
           style={

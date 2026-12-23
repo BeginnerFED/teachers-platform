@@ -1,24 +1,33 @@
 'use client'
 
 import { useRouter } from 'next/navigation'
-import { useEffect, useRef, useState, useTransition } from 'react'
-import { LayersIcon, Loader2Icon, PlusIcon } from 'lucide-react'
+import { startTransition, useEffect, useMemo, useRef, useState, useTransition } from 'react'
 import { toast } from 'sonner'
 import { arrayMove } from '@dnd-kit/sortable'
-import type {
-  AiDraftMaterialMetadata,
-  BlockDraft,
-  GeneratedLessonDraft,
-  MaterialDetail,
-  MaterialStep,
+import {
+  worldFor,
+  type AiDraftMaterialMetadata,
+  type BlockDraft,
+  type GeneratedLessonDraft,
+  type MaterialDetail,
+  type MaterialStep,
 } from '@tp/shared'
-import { Button } from '@/components/ui/button'
 import type { Messages } from '@/messages'
-import { addStep, deleteStep, loadSteps, reorderSteps, replaceLessonWithAiDraft } from '../actions'
+import {
+  addStep,
+  beginWithStory,
+  deleteStep,
+  loadSteps,
+  reorderSteps,
+  replaceLessonWithAiDraft,
+  type StoryRequest,
+} from '../actions'
 import { AiLessonDialog } from './ai-lesson-dialog'
 import { setEditorStepCount, setPendingFlush } from './editor-flush'
+import { LessonPaper } from './lesson-paper'
 import { StepCanvas, StepCanvasSkeleton } from './step-canvas'
 import { StepList } from './step-list'
+import { StoryPicker } from './story-picker'
 import { useStepAutosave } from './use-autosave'
 
 /** The same steps in the order given. Any the order does not name stay, at the end. */
@@ -131,6 +140,20 @@ export function LessonEditor({
 
   const selected = steps.find((step) => step.id === selectedId) ?? steps[0] ?? null
 
+  // Where the lesson happens, read off its words as they stand. Only the titles are read,
+  // so a letter typed into a block looks nothing up.
+  const titles = steps.map((step) => step.title ?? '').join('\n')
+  const world = useMemo(
+    () =>
+      worldFor({
+        id: material.id,
+        title: material.title,
+        description: material.description,
+        steps: titles.split('\n').map((title) => ({ title })),
+      }),
+    [material.id, material.title, material.description, titles],
+  )
+
   // The steps as they are right now. A change can arrive long after the render that began
   // it — an upload finishing is the one that does — and a save built from that render's
   // steps would carry the title as it was then, quietly undoing a rename made in between.
@@ -227,6 +250,20 @@ export function LessonEditor({
     // The editor has already adopted the saved steps. Refresh the surrounding server
     // header so the generated title, description, tags and level appear immediately too.
     router.refresh()
+    return null
+  }
+
+  /** The empty lesson gets its pages. Says what went wrong, or nothing once they are here. */
+  const begin = async (story: StoryRequest) => {
+    const { steps: written, error, limit } = await beginWithStory(material.id, story)
+    if (!written) return { error: error ?? 'internal', limit }
+
+    // Its name and level are the page's, and have changed with it: both arrive together,
+    // so a lesson called "First day at the Pet Hotel" is never seen under no name.
+    startTransition(() => {
+      adoptServerSteps(written)
+      router.refresh()
+    })
     return null
   }
 
@@ -425,41 +462,16 @@ export function LessonEditor({
     )
   }
 
-  // Nothing yet: one thing to do, said once, in the middle. The two-column layout only
-  // makes sense once there is a step to list and a page to fill — before that it was a
-  // narrow column holding one button beside a very large empty box.
   if (steps.length === 0 || !selected) {
     return (
-      <div className="flex flex-col gap-3">
-        <div className="flex justify-end">
-          <AiLessonDialog
-            defaultLevel={material.level}
-            hasExistingSteps={false}
-            onFlush={prepareGeneration}
-            onApply={applyGeneratedDraft}
-            locale={locale}
-            t={t}
-          />
-        </div>
-
-        <div className="border-border/60 bg-card flex flex-col items-center gap-4 rounded-2xl border px-6 py-14 text-center">
-          <span className="bg-muted text-muted-foreground flex size-10 items-center justify-center rounded-full">
-            <LayersIcon className="size-4" />
-          </span>
-
-          <div className="flex flex-col gap-1">
-            <p className="text-sm font-medium">{t.library.editor.empty.title}</p>
-            <p className="text-muted-foreground max-w-sm text-balance text-sm">
-              {t.library.editor.empty.body}
-            </p>
-          </div>
-
-          <Button type="button" disabled={adding} onClick={add} className="corner-brackets">
-            {adding ? <Loader2Icon className="animate-spin" /> : <PlusIcon />}
-            {t.library.editor.firstStep}
-          </Button>
-        </div>
-      </div>
+      <StoryPicker
+        defaultLevel={material.level}
+        onBegin={begin}
+        onBlank={add}
+        openingBlank={adding}
+        locale={locale}
+        t={t}
+      />
     )
   }
 
@@ -467,13 +479,16 @@ export function LessonEditor({
   // and the one being deleted is leaving. A skeleton in its place says so, where the
   // change is going to happen, instead of the old page sitting there as if nothing were.
   const canvasBusy = adding || discarding || removing.has(selected.id)
+  // A step on its way already has its place in the picture.
+  const place = adding
+    ? { index: steps.length, total: steps.length + 1 }
+    : { index: steps.indexOf(selected), total: steps.length }
 
   return (
     <div className="flex flex-col gap-3">
       <div className="flex justify-end">
         <AiLessonDialog
           defaultLevel={material.level}
-          hasExistingSteps
           onFlush={prepareGeneration}
           onApply={applyGeneratedDraft}
           locale={locale}
@@ -495,32 +510,34 @@ export function LessonEditor({
           t={t}
         />
 
-        {canvasBusy ? (
-          <StepCanvasSkeleton />
-        ) : (
-          <StepCanvas
-            // Keyed by step so the canvas's own local state — the gap-fill's raw text, the
-            // sentence being typed — starts fresh when a different step is chosen.
-            key={selected.id}
-            step={selected}
-            materialId={material.id}
-            status={autosave.status[selected.id] ?? 'idle'}
-            onRetry={() => {
-              void drafts.flush(selected.id)
-            }}
-            onRecover={recover}
-            onDiscard={discard}
-            // Numbered where they stand in the lesson, the way the list beside it numbers
-            // them: often the number is all an untitled step has to go by.
-            otherSteps={steps
-              .map(({ id, title }, index) => ({ id, title, number: index + 1 }))
-              .filter((step) => step.id !== selected.id)}
-            onChange={(patch) => changeStep(selected.id, patch)}
-            onMoveBlock={(blockId, toStepId) => moveBlock(selected.id, blockId, toStepId)}
-            onUndoMove={unmoveBlock}
-            t={t}
-          />
-        )}
+        <LessonPaper world={world} lessonId={material.id} {...place}>
+          {canvasBusy ? (
+            <StepCanvasSkeleton />
+          ) : (
+            <StepCanvas
+              // Keyed by step so the canvas's own local state — the gap-fill's raw text, the
+              // sentence being typed — starts fresh when a different step is chosen.
+              key={selected.id}
+              step={selected}
+              materialId={material.id}
+              status={autosave.status[selected.id] ?? 'idle'}
+              onRetry={() => {
+                void drafts.flush(selected.id)
+              }}
+              onRecover={recover}
+              onDiscard={discard}
+              // Numbered where they stand in the lesson, the way the list beside it numbers
+              // them: often the number is all an untitled step has to go by.
+              otherSteps={steps
+                .map(({ id, title }, index) => ({ id, title, number: index + 1 }))
+                .filter((step) => step.id !== selected.id)}
+              onChange={(patch) => changeStep(selected.id, patch)}
+              onMoveBlock={(blockId, toStepId) => moveBlock(selected.id, blockId, toStepId)}
+              onUndoMove={unmoveBlock}
+              t={t}
+            />
+          )}
+        </LessonPaper>
       </div>
     </div>
   )

@@ -99,8 +99,8 @@ export function MediaField({
     const percent = Math.round(upload.state.progress * 100)
 
     return (
-      <div className="bg-muted/40 flex min-h-28 flex-col items-center justify-center gap-3 rounded-lg border border-dashed p-4">
-        <div className="text-muted-foreground flex items-center gap-2 text-sm">
+      <div className="bg-(--w-soft) flex min-h-32 flex-col items-center justify-center gap-3 rounded-[24px] p-4">
+        <div className="text-(--w-muted) flex items-center gap-2 text-sm">
           <Loader2Icon className="size-4 animate-spin" />
           <span className="max-w-60 truncate">{upload.state.name}</span>
           <span className="tabular-nums">{percent}%</span>
@@ -108,8 +108,11 @@ export function MediaField({
 
         {/* Its own element rather than the shared Progress, because this one is inside a
             dashed frame that is about to become a picture and should not look like a page. */}
-        <div className="bg-muted h-1 w-full max-w-xs overflow-hidden rounded-full">
-          <div className="bg-primary h-full transition-[width]" style={{ width: `${percent}%` }} />
+        <div className="bg-(--w-line) h-1.5 w-full max-w-xs overflow-hidden rounded-full">
+          <div
+            className="bg-(--w-glow) h-full origin-left transition-transform duration-200"
+            style={{ transform: `scaleX(${percent / 100})` }}
+          />
         </div>
 
         <Button
@@ -117,7 +120,7 @@ export function MediaField({
           variant="ghost"
           size="sm"
           onClick={upload.cancel}
-          className="text-muted-foreground h-6 px-2 text-xs"
+          className="text-(--w-muted) hover:text-(--w-ink) h-7 px-2.5 text-xs"
         >
           {t.library.editor.media.cancel}
         </Button>
@@ -137,7 +140,7 @@ export function MediaField({
             src={mediaSrc(assetId)}
             alt={alt ?? ''}
             loading="lazy"
-            className="max-h-96 w-full rounded-lg border object-contain"
+            className="max-h-[34rem] w-full rounded-[24px] bg-white object-contain"
           />
         ) : (
           <audio src={mediaSrc(assetId)} controls preload="metadata" className="w-full" />
@@ -189,11 +192,11 @@ export function MediaField({
         if (file) upload.start(file)
       }}
       className={cn(
-        'flex min-h-28 flex-col items-center justify-center gap-2 rounded-lg border border-dashed p-4 text-center transition-colors',
-        dragging ? 'border-primary bg-primary/5' : 'bg-muted/40',
+        'border-(--w-line) flex min-h-32 flex-col items-center justify-center gap-2.5 rounded-[24px] border-[1.5px] border-dashed p-4 text-center transition-colors duration-150',
+        dragging ? 'border-(--w-ink) bg-(--w-glow-soft)' : 'bg-(--w-soft)',
       )}
     >
-      {failure ?? <Icon className="text-muted-foreground size-5" />}
+      {failure ?? <Icon className="text-(--w-muted) size-6" />}
 
       <div className="flex flex-wrap items-center justify-center gap-2">
         <Button
@@ -210,8 +213,8 @@ export function MediaField({
         {kind === 'audio' ? <RecordButton onRecorded={upload.start} t={t} /> : null}
       </div>
 
-      <p className="text-muted-foreground text-xs">
-        {t.library.editor.media.dropHint} · {t.library.editor.media.upTo}{' '}
+      <p className="text-(--w-muted) text-[13px]">
+        {t.library.editor.media.dropHint}, {t.library.editor.media.upTo}{' '}
         {megabytes(MAX_ASSET_BYTES[kind])} MB
       </p>
 

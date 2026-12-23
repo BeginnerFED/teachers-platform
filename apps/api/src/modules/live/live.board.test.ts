@@ -144,6 +144,30 @@ const BLOCKS = [
       { id: 'e2', r: 0, c: 2, dir: 'down' },
     ],
   },
+  {
+    id: 'scene',
+    type: 'role_play',
+    character: 'Mr Novak',
+    turns: [
+      {
+        id: 't1',
+        says: 'Good evening.',
+        choices: [
+          { id: 'c1', text: 'Good evening, sir.' },
+          { id: 'c2', text: 'What?' },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'spin',
+    type: 'wheel',
+    items: [
+      { id: 'w1', text: 'Sea?' },
+      { id: 'w2', text: 'City?' },
+      { id: 'w3', text: 'Mountains?' },
+    ],
+  },
 ]
 
 const room = {
@@ -213,6 +237,8 @@ describe('the public live board', () => {
     ['speed round clock', ['ui', 'step', 'speed', 'index'], 1],
     ['hangman letters', ['ui', 'step', 'hang', 'guessed'], ['E', 'A']],
     ['transcript toggle', ['ui', 'step', 'listen', 'transcript'], true],
+    ['line in a scene', ['ui', 'step', 'scene', 'picks'], ['c1']],
+    ['spin of the wheel', ['ui', 'step', 'spin', 'asked'], ['w3', 'w1']],
   ])('takes a %s part', async (_label, path, value) => {
     const { live, write } = setup()
 

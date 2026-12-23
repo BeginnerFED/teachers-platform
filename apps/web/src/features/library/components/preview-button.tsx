@@ -66,16 +66,20 @@ export function PreviewButton({
             </span>
           </div>
 
-          <div className="min-h-0 flex-1 overflow-y-auto px-4 py-6 sm:px-8">
-            {material ? (
-              // Re-keyed per opening so every preview starts from the first step, unmarked.
-              <MaterialPlayer
-                key={`${material.id}-${String(open)}`}
-                material={material}
-                onExit={() => setOpen(false)}
-                t={t}
-              />
-            ) : null}
+          {/* The room around the lesson is inside what scrolls: as padding of the box itself it
+              would hold the lesson's own bar that far off the bottom of the screen. */}
+          <div className="min-h-0 flex-1 overflow-y-auto">
+            <div className="px-4 py-6 sm:px-8">
+              {material ? (
+                // Re-keyed per opening so every preview starts from the first step, unmarked.
+                <MaterialPlayer
+                  key={`${material.id}-${String(open)}`}
+                  material={material}
+                  onExit={() => setOpen(false)}
+                  t={t}
+                />
+              ) : null}
+            </div>
           </div>
         </DialogContent>
       </Dialog>

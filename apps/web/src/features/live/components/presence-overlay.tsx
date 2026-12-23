@@ -169,14 +169,27 @@ export function PresenceOverlay({
       }
     }
 
+    // A card still on its way in is measured where it is, not where it is going. When it has
+    // arrived, everything is measured again: once, however many of them arrive together.
+    let frame = 0
+    const settle = () => {
+      cancelAnimationFrame(frame)
+      frame = requestAnimationFrame(draw)
+    }
+
     draw()
     const observer = new ResizeObserver(draw)
     observer.observe(root)
     window.addEventListener('resize', draw)
+    root.addEventListener('animationend', settle)
+    root.addEventListener('transitionend', settle)
 
     return () => {
+      cancelAnimationFrame(frame)
       observer.disconnect()
       window.removeEventListener('resize', draw)
+      root.removeEventListener('animationend', settle)
+      root.removeEventListener('transitionend', settle)
       overlay.replaceChildren()
       if (canHighlight()) {
         for (const name of [...CSS.highlights.keys()]) {

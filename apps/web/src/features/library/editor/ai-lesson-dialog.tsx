@@ -1,13 +1,14 @@
 'use client'
 
 import { useId, useState } from 'react'
-import { ArrowRightIcon, CheckIcon, Loader2Icon, SparklesIcon, XIcon } from 'lucide-react'
+import { Loader2Icon, SparklesIcon, XIcon } from 'lucide-react'
 import {
+  LESSON_SHAPES,
   LEVELS,
-  type AiLessonBlock,
   type AiLimitDetails,
   type GenerateLessonDraftBody,
   type GeneratedLessonDraft,
+  type LessonShape,
   type Level,
 } from '@tp/shared'
 import {
@@ -46,261 +47,26 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { Separator } from '@/components/ui/separator'
 import { Textarea } from '@/components/ui/textarea'
-import { aiLimitMessage } from '@/features/ai/components/ai-usage-meter'
+import { counted } from '@/lib/format'
 import type { Messages } from '@/messages'
 import { generateLessonDraft } from '../actions'
+import { draftFailure } from './draft-failure'
+import { DraftBlockPreview } from './draft-preview'
 
 type Stage = 'form' | 'preview'
 
-function DraftBlockContent({ block, t }: { block: AiLessonBlock; t: Messages }) {
-  const fields = t.library.editor.fields
-
-  switch (block.type) {
-    case 'heading':
-      return (
-        <div className={block.level === 2 ? 'text-base font-semibold' : 'text-sm font-semibold'}>
-          {block.text}
-        </div>
-      )
-
-    case 'text':
-      return <div className="whitespace-pre-wrap text-sm leading-relaxed">{block.text}</div>
-
-    case 'callout':
-      return (
-        <div className="bg-muted/45 flex flex-col gap-1.5 rounded-lg border px-3 py-2.5">
-          <div className="flex flex-wrap items-center gap-2">
-            {block.title ? <span className="text-sm font-medium">{block.title}</span> : null}
-            <Badge variant="outline" className="bg-background">
-              {fields.tones[block.tone]}
-            </Badge>
-          </div>
-          <div className="text-muted-foreground whitespace-pre-wrap text-sm leading-relaxed">
-            {block.text}
-          </div>
-        </div>
-      )
-
-    case 'divider':
-      return <Separator className="my-2" />
-
-    case 'multiple_choice':
-      return (
-        <div className="flex flex-col gap-2.5">
-          <div className="whitespace-pre-wrap text-sm font-medium">{block.prompt}</div>
-          <ul className="grid gap-1.5" aria-label={fields.options}>
-            {block.options.map((option) => {
-              const correct = block.correctIds.includes(option.id)
-
-              return (
-                <li
-                  key={option.id}
-                  className={
-                    correct
-                      ? 'border-primary/25 bg-primary/8 flex items-start gap-2 rounded-md border px-2.5 py-2 text-sm'
-                      : 'bg-muted/35 flex items-start gap-2 rounded-md border border-transparent px-2.5 py-2 text-sm'
-                  }
-                >
-                  {correct ? (
-                    <CheckIcon
-                      className="text-primary mt-0.5 size-3.5 shrink-0"
-                      aria-hidden="true"
-                    />
-                  ) : (
-                    <span
-                      className="border-muted-foreground/40 mt-1 size-2.5 shrink-0 rounded-full border"
-                      aria-hidden="true"
-                    />
-                  )}
-                  <span className="min-w-0 flex-1 whitespace-pre-wrap">{option.text}</span>
-                  {correct ? (
-                    <span className="text-primary shrink-0 text-xs font-medium">
-                      {fields.correct}
-                    </span>
-                  ) : null}
-                </li>
-              )
-            })}
-          </ul>
-          {block.explanation ? (
-            <div className="text-muted-foreground border-l-primary/40 border-l-2 pl-2.5 text-xs leading-relaxed">
-              <span className="text-foreground font-medium">{fields.explanation}: </span>
-              {block.explanation}
-            </div>
-          ) : null}
-        </div>
-      )
-
-    case 'gap_fill':
-      return (
-        <div className="flex flex-col gap-2.5">
-          {block.prompt ? (
-            <div className="whitespace-pre-wrap text-sm font-medium">{block.prompt}</div>
-          ) : null}
-          <div className="bg-muted/30 flex flex-wrap items-baseline gap-x-1 gap-y-1.5 rounded-md px-3 py-2.5 text-sm leading-7">
-            {block.segments.map((segment, index) =>
-              segment.kind === 'text' ? (
-                <span key={`${index}-${segment.text}`} className="whitespace-pre-wrap">
-                  {segment.text}
-                </span>
-              ) : (
-                <span
-                  key={segment.id}
-                  className="border-primary/25 bg-primary/8 text-primary inline-flex min-h-7 items-center rounded-md border px-2 font-medium"
-                >
-                  <span className="sr-only">{fields.answer}: </span>
-                  {segment.answers.join(' / ')}
-                  {segment.hint ? (
-                    <span className="text-muted-foreground ml-1.5 text-xs font-normal">
-                      · {fields.hint}: {segment.hint}
-                    </span>
-                  ) : null}
-                </span>
-              ),
-            )}
-          </div>
-        </div>
-      )
-
-    case 'matching':
-      return (
-        <div className="flex flex-col gap-2.5">
-          {block.prompt ? (
-            <div className="whitespace-pre-wrap text-sm font-medium">{block.prompt}</div>
-          ) : null}
-          <ul className="grid gap-1.5" aria-label={fields.pairs}>
-            {block.pairs.map((pair) => (
-              <li
-                key={pair.id}
-                className="bg-muted/30 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 rounded-md px-2.5 py-2 text-sm"
-              >
-                <span className="min-w-0 whitespace-pre-wrap">{pair.left}</span>
-                <ArrowRightIcon className="text-muted-foreground size-3.5" aria-hidden="true" />
-                <span className="min-w-0 whitespace-pre-wrap">{pair.right}</span>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )
-
-    case 'true_false':
-      return (
-        <div className="flex flex-col gap-2.5">
-          {block.prompt ? (
-            <div className="whitespace-pre-wrap text-sm font-medium">{block.prompt}</div>
-          ) : null}
-          <ul className="grid gap-1.5" aria-label={fields.statements}>
-            {block.statements.map((statement) => (
-              <li
-                key={statement.id}
-                className="bg-muted/30 flex items-start justify-between gap-3 rounded-md px-2.5 py-2 text-sm"
-              >
-                <span className="min-w-0 whitespace-pre-wrap">{statement.text}</span>
-                <Badge variant={statement.isTrue ? 'default' : 'secondary'}>
-                  {statement.isTrue ? t.library.blocks.isTrue : t.library.blocks.isFalse}
-                </Badge>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )
-
-    case 'flashcards':
-      return (
-        <div className="flex flex-col gap-2.5">
-          {block.prompt ? (
-            <div className="whitespace-pre-wrap text-sm font-medium">{block.prompt}</div>
-          ) : null}
-          <ul className="grid gap-1.5" aria-label={fields.cards}>
-            {block.cards.map((card) => (
-              <li
-                key={card.id}
-                className="bg-muted/30 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-start gap-2 rounded-md px-2.5 py-2 text-sm"
-              >
-                <span className="min-w-0 whitespace-pre-wrap font-medium">{card.front}</span>
-                <ArrowRightIcon
-                  className="text-muted-foreground mt-0.5 size-3.5"
-                  aria-hidden="true"
-                />
-                <span className="min-w-0 whitespace-pre-wrap">
-                  {card.back}
-                  {card.hint ? (
-                    <span className="text-muted-foreground mt-0.5 block text-xs">
-                      {fields.hint}: {card.hint}
-                    </span>
-                  ) : null}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )
-
-    case 'reading':
-      return (
-        <div className="flex flex-col gap-1.5">
-          {block.title ? <div className="text-sm font-medium">{block.title}</div> : null}
-          <div className="text-muted-foreground whitespace-pre-wrap text-sm leading-relaxed">
-            {block.passage}
-          </div>
-        </div>
-      )
-
-    case 'free_writing':
-      return (
-        <div className="flex flex-col gap-2.5">
-          <div className="whitespace-pre-wrap text-sm font-medium">{block.prompt}</div>
-          {block.minWords || block.maxWords ? (
-            <div className="flex flex-wrap gap-1.5">
-              {block.minWords ? (
-                <Badge variant="secondary">
-                  {fields.minWords}: {block.minWords}
-                </Badge>
-              ) : null}
-              {block.maxWords ? (
-                <Badge variant="secondary">
-                  {fields.maxWords}: {block.maxWords}
-                </Badge>
-              ) : null}
-            </div>
-          ) : null}
-          {block.rubric ? (
-            <div className="text-muted-foreground border-l-primary/40 border-l-2 pl-2.5 text-xs leading-relaxed">
-              <span className="text-foreground font-medium">{fields.rubric}: </span>
-              {block.rubric}
-            </div>
-          ) : null}
-        </div>
-      )
-  }
-}
-
-function DraftBlockPreview({ block, t }: { block: AiLessonBlock; t: Messages }) {
-  return (
-    <section
-      className="border-border/60 bg-background flex flex-col gap-2.5 rounded-lg border p-3"
-      aria-label={t.library.editor.blocks[block.type]}
-    >
-      <div className="flex flex-wrap items-center gap-2">
-        <Badge variant="outline">{t.library.editor.blocks[block.type]}</Badge>
-      </div>
-      <DraftBlockContent block={block} t={t} />
-    </section>
-  )
-}
+/** A story needs room for a beginning, a turn and an end; ten steps is all of it. */
+const STEP_COUNTS = [5, 6, 7, 8, 9, 10]
 
 export function AiLessonDialog({
   defaultLevel,
-  hasExistingSteps,
   onFlush,
   onApply,
   locale,
   t,
 }: {
   defaultLevel: Level
-  hasExistingSteps: boolean
   onFlush: () => Promise<void>
   onApply: (draft: GeneratedLessonDraft) => Promise<string | null>
   locale: string
@@ -311,6 +77,7 @@ export function AiLessonDialog({
   const instructionsId = useId()
   const languageId = useId()
   const levelId = useId()
+  const shapeId = useId()
   const stepCountId = useId()
   const [open, setOpen] = useState(false)
   const [stage, setStage] = useState<Stage>('form')
@@ -318,7 +85,8 @@ export function AiLessonDialog({
   const [instructions, setInstructions] = useState('')
   const [targetLanguage, setTargetLanguage] = useState(copy.defaultTargetLanguage)
   const [level, setLevel] = useState<Level>(defaultLevel)
-  const [stepCount, setStepCount] = useState(4)
+  const [shape, setShape] = useState<LessonShape>('shift')
+  const [stepCount, setStepCount] = useState(10)
   const [draft, setDraft] = useState<GeneratedLessonDraft | null>(null)
   const [generating, setGenerating] = useState(false)
   const [applying, setApplying] = useState(false)
@@ -347,14 +115,8 @@ export function AiLessonDialog({
     if (!next) reset()
   }
 
-  const messageFor = (code: string, limit?: AiLimitDetails | null) => {
-    if (limit) return aiLimitMessage({ details: limit, feature: 'lessonDraft', locale, t })
-    if (code === 'unsaved_changes') return copy.unsavedChanges
-    // A live lesson is teaching this one: not "the data changed", but "after the lesson".
-    if (code === 'live_locked') return t.library.toast.liveLocked
-    if (code in t.errors) return t.errors[code as keyof typeof t.errors]
-    return copy.failed
-  }
+  const messageFor = (code: string, limit?: AiLimitDetails | null) =>
+    draftFailure({ code, limit, locale, t })
 
   const generate = async () => {
     const request: GenerateLessonDraftBody = {
@@ -362,6 +124,7 @@ export function AiLessonDialog({
       instructions: instructions.trim() || undefined,
       targetLanguage: targetLanguage.trim(),
       level,
+      shape,
       stepCount,
     }
 
@@ -483,6 +246,27 @@ export function AiLessonDialog({
                 </Field>
 
                 <Field>
+                  <FieldLabel htmlFor={shapeId}>{copy.shape}</FieldLabel>
+                  <Select
+                    value={shape}
+                    onValueChange={(next) => setShape(next as LessonShape)}
+                    disabled={generating}
+                  >
+                    <SelectTrigger id={shapeId} className="w-full">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {LESSON_SHAPES.map((option) => (
+                        <SelectItem key={option} value={option}>
+                          {t.library.editor.start.stories[option].name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <FieldDescription>{t.library.editor.start.stories[shape].kind}</FieldDescription>
+                </Field>
+
+                <Field>
                   <FieldLabel htmlFor={instructionsId}>{copy.instructions}</FieldLabel>
                   <Textarea
                     id={instructionsId}
@@ -541,7 +325,7 @@ export function AiLessonDialog({
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
-                        {Array.from({ length: 8 }, (_, index) => index + 1).map((count) => (
+                        {STEP_COUNTS.map((count) => (
                           <SelectItem key={count} value={String(count)}>
                             {count}
                           </SelectItem>
@@ -626,7 +410,7 @@ export function AiLessonDialog({
                           <span className="min-w-0 text-left">
                             <span className="block text-sm font-medium">{step.title}</span>
                             <span className="text-muted-foreground mt-0.5 block text-xs font-normal">
-                              {step.blocks.length} {copy.blocks}
+                              {counted(step.blocks.length, t.library.units.blocks, locale)}
                               {step.blocks.length > 0
                                 ? ` · ${[
                                     ...new Set(
@@ -686,9 +470,7 @@ export function AiLessonDialog({
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>{copy.confirm.title}</AlertDialogTitle>
-            <AlertDialogDescription>
-              {hasExistingSteps ? copy.confirm.withExistingSteps : copy.confirm.emptyLesson}
-            </AlertDialogDescription>
+            <AlertDialogDescription>{copy.confirm.body}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel className="corner-brackets" disabled={applying}>

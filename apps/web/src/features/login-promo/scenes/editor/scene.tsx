@@ -10,9 +10,9 @@ import {
 } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { buttonVariants } from '@/components/ui/button'
-import { ExerciseShell } from '@/features/library/blocks/shell'
 import { cn } from '@/lib/utils'
 import { useAt, useCue } from '../../engine/clock'
+import { ExerciseCard } from '../../engine/exercise-card'
 import { staggered } from '../../engine/motion'
 import { PromoPointer, type PointerStep } from '../../engine/pointer'
 import { SceneFrame } from '../../engine/scene-frame'
@@ -188,7 +188,7 @@ function GapFillBlock({ copy }: { copy: EditorCopy }) {
         </span>
       </div>
 
-      <ExerciseShell
+      <ExerciseCard
         label={copy.fillGaps}
         prompt={<div className={cn(FIELD, '-mx-1 px-1')}>{LESSON.prompt}</div>}
       >
@@ -208,7 +208,7 @@ function GapFillBlock({ copy }: { copy: EditorCopy }) {
 
           <p className="text-muted-foreground text-xs">{copy.hint}</p>
         </div>
-      </ExerciseShell>
+      </ExerciseCard>
     </div>
   )
 }

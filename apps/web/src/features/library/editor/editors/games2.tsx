@@ -1,8 +1,11 @@
 'use client'
 
 import { useState } from 'react'
-import { RefreshCwIcon } from 'lucide-react'
+import { ShuffleIcon } from 'lucide-react'
+import { cn } from '@/lib/utils'
 import { ExerciseShell } from '../../blocks/shell'
+import { boardOf, tileClass } from '../../blocks/types'
+import { Balloons, WordBoxes } from '../../stage/balloons'
 import { newId, splitWords, type EditorProps } from '../block-defaults'
 import { generateCrossword } from '../crossword'
 import { AddRow, RemoveRow } from '../fields'
@@ -14,20 +17,22 @@ import { normaliseWord } from '../word-search'
 
 export function HangmanEditor({ draft, onChange, t }: EditorProps<'hangman'>) {
   const word = draft.word ?? ''
+  const maxMisses = draft.maxMisses ?? 6
 
   return (
-    <div className="grid gap-2">
+    <div>
       <Settings>
         <SettingNumber
           label={t.library.editor.fields.maxMisses}
-          value={draft.maxMisses ?? 6}
+          value={maxMisses}
           min={3}
           max={10}
-          onChange={(maxMisses) => onChange({ maxMisses: maxMisses ?? 6 })}
+          onChange={(next) => onChange({ maxMisses: next ?? 6 })}
         />
       </Settings>
 
       <ExerciseShell
+        type="hangman"
         label={t.library.blocks.hangman}
         prompt={
           <InlineText
@@ -46,24 +51,28 @@ export function HangmanEditor({ draft, onChange, t }: EditorProps<'hangman'>) {
           />
         }
       >
+        <Balloons
+          total={Math.min(10, Math.max(3, maxMisses))}
+          popped={0}
+          state="flying"
+          label={`${t.library.editor.fields.maxMisses}: ${maxMisses}`}
+        />
+
         {/* The word as its boxes, filled in for the author. */}
-        <div className="mb-3 flex flex-wrap justify-center gap-1.5">
-          {[...(word || '·')].map((letter, index) => (
-            <span
-              key={index}
-              className="border-foreground/60 flex size-9 items-center justify-center rounded-md border-b-2 text-lg font-semibold uppercase"
-            >
+        <WordBoxes length={word.length || 1} aria-hidden>
+          {[...(word || '\u00a0')].map((letter, index) => (
+            <span key={index} className="stage-letter-box" data-shown>
               {letter}
             </span>
           ))}
-        </div>
+        </WordBoxes>
 
         <InlineText
           value={word}
           onChange={(next) => onChange({ word: normaliseWord(next) })}
           placeholder={t.library.editor.fields.word}
           maxLength={15}
-          className="text-center font-mono text-sm uppercase tracking-widest"
+          className="mx-auto max-w-64 text-center text-lg font-semibold uppercase tracking-widest"
         />
       </ExerciseShell>
     </div>
@@ -78,6 +87,7 @@ export function AnagramEditor({ draft, onChange, t }: EditorProps<'anagram'>) {
 
   return (
     <ExerciseShell
+      type="anagram"
       label={t.library.blocks.anagram}
       prompt={
         <InlineText
@@ -89,40 +99,48 @@ export function AnagramEditor({ draft, onChange, t }: EditorProps<'anagram'>) {
       }
       hint={t.library.blocks.anagramHint}
     >
-      <ul className="space-y-2">
+      <ul className="flex flex-col gap-6">
         {items.map((item) => (
-          <li key={item.id} className="flex items-center gap-2">
+          <li key={item.id}>
+            <div className="mb-2.5 flex items-center gap-2">
+              <InlineText
+                value={item.hint ?? ''}
+                onChange={(hint) => set(item.id, { hint: hint || undefined })}
+                placeholder={t.library.editor.fields.hint}
+                maxLength={120}
+                className="text-[1.0625rem] font-medium"
+              />
+              <RemoveRow
+                label={t.library.editor.fields.remove}
+                disabled={items.length <= 1}
+                onClick={() => onChange({ items: items.filter((i) => i.id !== item.id) })}
+              />
+            </div>
+
             {/* The word's letters as the tiles the student will be dealt — in order here,
                 since the server does the shuffling. */}
-            <div className="flex flex-wrap gap-1">
-              {[...(item.word || '·')].map((letter, index) => (
-                <span
-                  key={index}
-                  className="border-border flex size-8 items-center justify-center rounded-md border text-sm font-medium uppercase"
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+              {item.word ? (
+                <div
+                  className="stage-tiles"
+                  style={{ '--n': item.word.length } as React.CSSProperties}
+                  aria-hidden
                 >
-                  {letter}
-                </span>
-              ))}
+                  {[...item.word].map((letter, index) => (
+                    <span key={index} className="stage-piece">
+                      {letter}
+                    </span>
+                  ))}
+                </div>
+              ) : null}
+              <InlineText
+                value={item.word}
+                onChange={(word) => set(item.id, { word: word.replace(/[^A-Za-z'-]/g, '') })}
+                placeholder={t.library.editor.fields.word}
+                maxLength={20}
+                className="text-(--s-muted) w-auto min-w-[12ch]"
+              />
             </div>
-            <InlineText
-              value={item.word}
-              onChange={(word) => set(item.id, { word: word.replace(/[^A-Za-z'-]/g, '') })}
-              placeholder={t.library.editor.fields.word}
-              maxLength={20}
-              className="w-32 shrink-0 font-mono text-sm"
-            />
-            <InlineText
-              value={item.hint ?? ''}
-              onChange={(hint) => set(item.id, { hint: hint || undefined })}
-              placeholder={t.library.editor.fields.hint}
-              maxLength={120}
-              className="text-muted-foreground text-sm"
-            />
-            <RemoveRow
-              label={t.library.editor.fields.remove}
-              disabled={items.length <= 1}
-              onClick={() => onChange({ items: items.filter((i) => i.id !== item.id) })}
-            />
           </li>
         ))}
       </ul>
@@ -152,6 +170,7 @@ export function SpotMistakeEditor({ draft, onChange, t }: EditorProps<'spot_mist
 
   return (
     <ExerciseShell
+      type="spot_mistake"
       label={t.library.blocks.spotMistake}
       prompt={
         <InlineText
@@ -163,9 +182,9 @@ export function SpotMistakeEditor({ draft, onChange, t }: EditorProps<'spot_mist
       }
       hint={t.library.editor.fields.clickWrong}
     >
-      <ul className="space-y-3">
+      <ul className="flex flex-col gap-2.5">
         {items.map((item) => (
-          <li key={item.id} className="rounded-md border p-3">
+          <li key={item.id} className={cn(tileClass(undefined), 'px-4 py-3')}>
             <div className="flex items-start gap-2">
               <div className="min-w-0 flex-1">
                 <InlineText
@@ -180,7 +199,7 @@ export function SpotMistakeEditor({ draft, onChange, t }: EditorProps<'spot_mist
                   }}
                   placeholder={t.library.editor.fields.sentence}
                   maxLength={400}
-                  className="text-sm"
+                  className="text-(--s-muted) text-[15px]"
                 />
 
                 {item.words.length > 0 ? (
@@ -190,13 +209,13 @@ export function SpotMistakeEditor({ draft, onChange, t }: EditorProps<'spot_mist
                     onToggle={(index) =>
                       set(item.id, { wrongIndex: item.wrongIndex === index ? -1 : index })
                     }
-                    tone="destructive"
+                    mark="circle"
                     className="mt-1"
                   />
                 ) : null}
 
-                <div className="mt-1 flex items-center gap-2 text-sm">
-                  <span className="text-muted-foreground text-xs">
+                <div className="mt-1.5 flex items-baseline gap-2 text-[15px]">
+                  <span className="text-(--s-muted) shrink-0">
                     {t.library.editor.fields.correction}:
                   </span>
                   <InlineText
@@ -204,7 +223,7 @@ export function SpotMistakeEditor({ draft, onChange, t }: EditorProps<'spot_mist
                     onChange={(correction) => set(item.id, { correction })}
                     placeholder={item.words[item.wrongIndex] ?? '…'}
                     maxLength={60}
-                    className="text-emerald-700 dark:text-emerald-300"
+                    className="text-(--w-right) w-auto min-w-[8ch] font-semibold"
                   />
                 </div>
               </div>
@@ -242,6 +261,7 @@ export function HighlightWordsEditor({ draft, onChange, t }: EditorProps<'highli
 
   return (
     <ExerciseShell
+      type="highlight_words"
       label={t.library.blocks.highlight}
       prompt={
         <InlineText
@@ -263,12 +283,13 @@ export function HighlightWordsEditor({ draft, onChange, t }: EditorProps<'highli
         placeholder={t.library.editor.fields.passage}
         maxLength={4000}
         rows={2}
-        className="text-muted-foreground mb-3 text-sm"
+        className="text-(--s-muted) mb-3 text-[15px] leading-relaxed"
       />
 
       {words.length > 0 ? (
         <WordPicker
           words={words}
+          mark="marker"
           selected={targets}
           onToggle={(index) =>
             onChange({
@@ -286,7 +307,6 @@ export function HighlightWordsEditor({ draft, onChange, t }: EditorProps<'highli
 export function CrosswordEditor({ draft, onChange, t }: EditorProps<'crossword'>) {
   const entries = draft.entries ?? []
   const placements = draft.placements ?? []
-  const size = draft.size ?? 5
 
   const rebuild = (nextEntries: typeof entries) => {
     const built = generateCrossword(nextEntries.filter((e) => e.answer.length >= 2))
@@ -313,23 +333,26 @@ export function CrosswordEditor({ draft, onChange, t }: EditorProps<'crossword'>
     })
   }
 
+  const { rows, cols } = boardOf(letters.keys())
+
   const ready = entries.filter((e) => e.answer.length >= 2).length
   const failed = ready >= 2 && placements.length === 0
 
   return (
-    <div className="grid gap-2">
+    <div>
       <Settings>
         <button
           type="button"
           onClick={() => rebuild(entries)}
           className="hover:text-foreground flex items-center gap-1"
         >
-          <RefreshCwIcon className="size-3" />
+          <ShuffleIcon className="size-3" />
           {t.library.editor.fields.regenerate}
         </button>
       </Settings>
 
       <ExerciseShell
+        type="crossword"
         label={t.library.blocks.crossword}
         prompt={
           <InlineText
@@ -340,50 +363,47 @@ export function CrosswordEditor({ draft, onChange, t }: EditorProps<'crossword'>
           />
         }
       >
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-start">
+        <div className="@2xl:flex-row @2xl:items-start flex flex-col gap-7">
           {placements.length > 0 ? (
             <div
-              className="grid w-fit shrink-0 gap-px"
-              style={{ gridTemplateColumns: `repeat(${size}, minmax(0, 1fr))` }}
+              className="stage-cells @2xl:max-w-[58%] shrink-0"
+              style={{ '--n': cols } as React.CSSProperties}
+              aria-hidden
             >
-              {Array.from({ length: size * size }, (_, index) => {
-                const key = `${Math.floor(index / size)},${index % size}`
+              {Array.from({ length: rows * cols }, (_, index) => {
+                const key = `${Math.floor(index / cols)},${index % cols}`
                 const letter = letters.get(key)
 
                 return letter ? (
-                  <span
-                    key={key}
-                    className="border-border bg-background flex size-7 items-center justify-center rounded-sm border text-sm font-semibold uppercase sm:size-8"
-                  >
+                  <span key={key} className="stage-cell cursor-default">
                     {letter}
                   </span>
                 ) : (
-                  <span key={key} className="size-7 sm:size-8" />
+                  <span key={key} />
                 )
               })}
             </div>
           ) : (
-            <div className="text-muted-foreground flex min-h-32 flex-1 items-center justify-center rounded-md border border-dashed p-4 text-center text-xs">
+            <div className="bg-(--s-soft) text-(--s-muted) flex min-h-40 flex-1 items-center justify-center rounded-[20px] p-5 text-center text-[15px]">
               {failed ? t.library.editor.fields.crosswordTooTight : t.library.editor.fields.words}
             </div>
           )}
 
-          <ul className="min-w-0 flex-1 space-y-1.5">
+          <ul className="flex min-w-0 flex-1 flex-col gap-2">
             {entries.map((entry) => (
-              <li key={entry.id} className="flex items-center gap-2">
+              <li key={entry.id} className="flex items-start gap-2 text-[15px]">
                 <InlineText
                   value={entry.answer}
                   onChange={(answer) => set(entry.id, { answer: normaliseWord(answer) })}
                   placeholder={t.library.editor.fields.answer}
                   maxLength={15}
-                  className="w-32 shrink-0 font-mono text-sm uppercase tracking-wider"
+                  className="w-[13ch] shrink-0 font-semibold uppercase tracking-wide"
                 />
                 <InlineText
                   value={entry.clue}
                   onChange={(clue) => set(entry.id, { clue })}
                   placeholder={t.library.editor.fields.clue}
                   maxLength={200}
-                  className="text-sm"
                 />
                 <RemoveRow
                   label={t.library.editor.fields.remove}

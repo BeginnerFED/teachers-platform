@@ -1,11 +1,24 @@
 'use client'
 
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
-import { CheckIcon, RotateCcwIcon, Volume2Icon } from 'lucide-react'
+import { ArrowRightIcon, PlayIcon, RotateCcwIcon, SquareIcon } from 'lucide-react'
+import { hashString } from '@tp/shared'
 import { Button } from '@/components/ui/button'
-import { Progress } from '@/components/ui/progress'
-import { hashString, seededRandom, shuffleWith } from '@/lib/random'
+import { seededRandom, shuffleWith } from '@/lib/random'
 import { cn } from '@/lib/utils'
+import { castFor, Portrait, voiceOf } from '../stage/cast'
+import { CatFace } from '../stage/cat'
+import { Confetti } from '../stage/confetti'
+import { STAGE_BUTTON, STAGE_LISTEN } from '../stage/controls'
+import { useFly } from '../stage/flip'
+import { useJust } from '../stage/just'
+import { hue } from '../stage/palette'
+import { Bubble } from '../stage/prose'
+import { Ring } from '../stage/ring'
+import { isEnglish, onTheRight, spoken } from '../stage/script'
+import { play } from '../stage/sound'
+import { hush, say, useVoice } from '../stage/voice'
+import { GameDoor, Pips } from './choice'
 import { SharedField, SharedTextarea } from './shared-text'
 import { ExerciseShell } from './shell'
 import {
@@ -15,14 +28,15 @@ import {
   isStrings,
   shape,
   startGame,
+  tileClass,
   timedGameShape,
-  TONE_CLASS,
   toneFor,
   useBlockState,
   useCountdown,
   type BlockProps,
   type TimedGame,
 } from './types'
+import { gapClass, gapWidth, WRITING } from './writing'
 
 /** The games. Each is a small machine of its own; all of them sit in the same shell. */
 
@@ -46,6 +60,13 @@ type Card = { key: string; pairId: string; text: string }
 type MemoryGame = { flipped: string[]; matched: string[]; moves: number }
 const memoryShape = shape<MemoryGame>({ flipped: isStrings, matched: isStrings, moves: isNumber })
 const FRESH_MEMORY: MemoryGame = { flipped: [], matched: [], moves: 0 }
+
+/** How long two cards that do not match stay up. Long enough to read both, and turn. */
+const PEEK_MS = 1000
+
+/** How many across, where there is room to choose: a table without a short last row. */
+const across = (cards: number) =>
+  ({ 4: 4, 6: 3, 8: 4, 10: 5, 12: 4, 14: 5, 16: 4, 18: 6, 20: 5 })[cards] ?? 6
 
 export function MemoryMatchBlock({ block, ui, onUi, t }: BlockProps<'memory_match'>) {
   const cards = useMemo(() => {
@@ -73,6 +94,7 @@ export function MemoryMatchBlock({ block, ui, onUi, t }: BlockProps<'memory_matc
     // turned them have gone before they went, the next tap turns them down itself, so a
     // room is never left staring at a pair nobody can touch.
     const next = flipped.length === 2 ? [card.key] : [...flipped, card.key]
+    play('flip')
 
     if (next.length < 2) {
       setGame({ ...game, flipped: next })
@@ -83,11 +105,13 @@ export function MemoryMatchBlock({ block, ui, onUi, t }: BlockProps<'memory_matc
     const other = cards.find((c) => c.key === first)
 
     if (other && other.pairId === card.pairId) {
+      const last = matched.size + 1 === block.pairs.length
+      play(last ? 'right' : 'pick', matched.size)
       setGame({ flipped: [], matched: [...game.matched, card.pairId], moves: moves + 1 })
     } else {
       setGame({ ...game, flipped: next, moves: moves + 1 })
-      // Long enough to read both, short enough not to feel like a penalty. Only these two
-      // are turned back down — whatever else happened at the table in the meantime stays.
+      // Only these two are turned back down — whatever else happened at the table in the
+      // meantime stays.
       if (timer.current) clearTimeout(timer.current)
       timer.current = setTimeout(
         () =>
@@ -96,23 +120,34 @@ export function MemoryMatchBlock({ block, ui, onUi, t }: BlockProps<'memory_matc
               ? { ...current, flipped: [] }
               : current,
           ),
-        700,
+        PEEK_MS,
       )
     }
   }
 
   const done = matched.size === block.pairs.length
+  const justDone = useJust(done)
 
   return (
-    <ExerciseShell label={t.library.blocks.memory} prompt={block.prompt}>
+    <ExerciseShell
+      type="memory_match"
+      label={t.library.blocks.memory}
+      prompt={block.prompt}
+      className="relative"
+    >
+      {justDone ? (
+        <div className="z-2 pointer-events-none absolute inset-0" aria-hidden>
+          <Confetti />
+        </div>
+      ) : null}
+
       <div
-        className={cn(
-          'grid gap-2',
-          block.pairs.length <= 4 ? 'grid-cols-4' : 'grid-cols-4 sm:grid-cols-6',
-        )}
+        className="stage-table"
+        style={{ '--across': across(cards.length) } as React.CSSProperties}
       >
-        {cards.map((card) => {
-          const up = flipped.includes(card.key) || matched.has(card.pairId)
+        {cards.map((card, at) => {
+          const found = matched.has(card.pairId)
+          const up = found || flipped.includes(card.key)
 
           return (
             <button
@@ -120,38 +155,40 @@ export function MemoryMatchBlock({ block, ui, onUi, t }: BlockProps<'memory_matc
               type="button"
               onClick={() => flip(card)}
               disabled={up}
-              className={cn(
-                'flex aspect-[4/3] items-center justify-center rounded-md border p-1 text-center text-sm transition-colors',
-                matched.has(card.pairId)
-                  ? TONE_CLASS.correct
-                  : up
-                    ? TONE_CLASS.chosen
-                    : 'bg-muted/60 hover:bg-muted text-muted-foreground',
-              )}
+              aria-label={up ? card.text : `${t.library.blocks.card} ${at + 1}`}
+              data-up={up || undefined}
+              data-found={found || undefined}
+              className="stage-flip"
             >
-              {up ? card.text : '?'}
+              <span className="stage-flip-in" aria-hidden>
+                <span className="stage-flip-back">
+                  <CatFace className="w-[46%]" />
+                </span>
+                <span className="stage-flip-front">{card.text}</span>
+              </span>
             </button>
           )
         })}
       </div>
 
-      <div className="text-muted-foreground mt-3 flex flex-wrap items-center justify-between gap-2 text-xs tabular-nums">
-        <span>
+      <div className="mt-5 flex min-h-9 flex-wrap items-center justify-between gap-3 text-[15px]">
+        <span className="text-(--s-muted) tabular-nums">
           {t.library.blocks.memoryMoves}: {moves}
         </span>
 
         {done ? (
-          <span className="flex items-center gap-2 text-emerald-600">
-            <CheckIcon className="size-3.5" />
-            {t.library.blocks.memoryDone}
+          <span className="flex flex-wrap items-center gap-3">
+            <strong className="font-semibold">{t.library.blocks.memoryDone}</strong>
             <Button
               type="button"
               variant="ghost"
-              size="sm"
-              className="h-6 gap-1 px-2 text-xs"
-              onClick={() => setGame(FRESH_MEMORY)}
+              className={STAGE_LISTEN}
+              onClick={() => {
+                play('flip')
+                setGame(FRESH_MEMORY)
+              }}
             >
-              <RotateCcwIcon className="size-3" />
+              <RotateCcwIcon />
               {t.library.blocks.memoryRestart}
             </Button>
           </span>
@@ -178,10 +215,28 @@ function lineBetween(from: Cell, to: Cell): Cell[] {
   return Array.from({ length: length + 1 }, (_, i) => ({ r: from.r + dr * i, c: from.c + dc * i }))
 }
 
+/** One pass of the marker, from the middle of the first letter to the middle of the last. */
+export function Stroke({ cells, ...props }: { cells: Cell[] } & React.ComponentProps<'line'>) {
+  const from = cells[0]
+  const to = cells.at(-1)
+  if (!from || !to) return null
+
+  return (
+    <line
+      x1={from.c + 0.5}
+      y1={from.r + 0.5}
+      // A line with no length is not drawn at all, not even its round ends.
+      x2={to.c + 0.5 + (cells.length === 1 ? 0.001 : 0)}
+      y2={to.r + 0.5}
+      {...props}
+    />
+  )
+}
+
 /**
- * Sweep a straight line across the grid; if it spells one of the words, forwards or
- * backwards, it is found. The letters are on the client so that check is instant; where
- * the words actually sit is not, and marking compares the swept cells against that.
+ * Sweep a marker across the letters; if it covers one of the words, forwards or backwards,
+ * the stroke stays. The letters are on the client so that check is instant; where the words
+ * actually sit is not, and marking compares the swept cells against that.
  */
 export function WordSearchBlock({
   block,
@@ -197,8 +252,6 @@ export function WordSearchBlock({
   const gridRef = useRef<HTMLDivElement>(null)
 
   const selecting = start && current ? lineBetween(start, current) : []
-  const selectedKeys = new Set(selecting.map(cellKey))
-  const foundKeys = new Set(Object.values(found).flat().map(cellKey))
 
   const cellAt = (x: number, y: number): Cell | null => {
     const element = document.elementFromPoint(x, y) as HTMLElement | null
@@ -218,7 +271,13 @@ export function WordSearchBlock({
       const reversed = [...letters].reverse().join('')
       const word = block.words.find((w) => w === letters || w === reversed)
 
-      if (word && !found[word]) onAnswer({ ...found, [word]: cells })
+      if (word && !found[word]) {
+        const count = Object.keys(found).length
+        play(count + 1 === block.words.length ? 'right' : 'pick', count)
+        onAnswer({ ...found, [word]: cells })
+      } else if (cells.length > 1) {
+        play('drop')
+      }
     }
 
     setStart(null)
@@ -227,18 +286,19 @@ export function WordSearchBlock({
 
   return (
     <ExerciseShell
+      type="word_search"
       label={t.library.blocks.wordSearch}
       prompt={block.prompt}
       hint={t.library.blocks.wordSearchHint}
       result={result}
     >
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
+      <div className="@2xl:flex-row @2xl:items-start flex flex-col gap-6">
         {/* Pointer events on the grid, with the cell read from under the pointer: that is
             what makes a finger sweep on a phone select cells the way a mouse drag does. */}
         <div
           ref={gridRef}
-          className="grid w-fit touch-none select-none gap-0.5"
-          style={{ gridTemplateColumns: `repeat(${block.size}, minmax(0, 1fr))` }}
+          className="stage-letters touch-none select-none"
+          style={{ '--n': block.size } as React.CSSProperties}
           onPointerDown={(event) => {
             if (locked) return
             const cell = cellAt(event.clientX, event.clientY)
@@ -256,61 +316,59 @@ export function WordSearchBlock({
           onPointerUp={commit}
           onPointerCancel={commit}
         >
-          {block.grid.map((row, r) =>
-            row.map((letter, c) => {
-              const key = cellKey({ r, c })
+          <svg viewBox={`0 0 ${block.size} ${block.size}`} className="stage-strokes" aria-hidden>
+            {block.words.map((word, at) =>
+              found[word] ? (
+                <Stroke
+                  key={word}
+                  cells={found[word]}
+                  data-tone={toneFor(result, word)}
+                  style={hue(at)}
+                />
+              ) : null,
+            )}
+            {selecting.length > 0 ? <Stroke cells={selecting} className="is-live" /> : null}
+          </svg>
 
-              return (
-                <div
-                  key={key}
-                  data-cell={key}
-                  className={cn(
-                    'flex size-7 items-center justify-center rounded-sm border text-xs font-medium uppercase sm:size-8 sm:text-sm',
-                    foundKeys.has(key)
-                      ? 'border-emerald-500/60 bg-emerald-500/15'
-                      : selectedKeys.has(key)
-                        ? 'border-primary bg-primary/15'
-                        : 'border-border bg-background',
-                  )}
-                >
-                  {letter}
-                </div>
-              )
-            }),
+          {block.grid.map((row, r) =>
+            row.map((letter, c) => (
+              <span key={cellKey({ r, c })} data-cell={cellKey({ r, c })}>
+                {letter}
+              </span>
+            )),
           )}
         </div>
 
-        <ul className="flex flex-wrap gap-x-4 gap-y-1 text-sm sm:flex-col">
-          {block.words.map((word) => {
-            const tone = toneFor(result, word)
-            const isFound = word in found
-
-            return (
+        <div className="min-w-0 flex-1">
+          <ul className="@2xl:flex-col @2xl:items-start flex flex-wrap gap-2">
+            {block.words.map((word, at) => (
               <li
                 key={word}
-                className={cn(
-                  'tabular-nums',
-                  tone === 'correct' && 'text-emerald-600',
-                  tone === 'wrong' && 'text-destructive',
-                  isFound && !tone && 'text-muted-foreground line-through',
-                )}
+                className="stage-word"
+                data-found={word in found || undefined}
+                data-tone={toneFor(result, word)}
+                style={hue(at)}
               >
                 {word}
               </li>
-            )
-          })}
-        </ul>
-      </div>
+            ))}
+          </ul>
 
-      <p className="text-muted-foreground mt-3 text-xs tabular-nums">
-        {Object.keys(found).length} / {block.words.length} {t.library.blocks.found}
-      </p>
+          <p className="text-(--s-muted) mt-4 text-sm tabular-nums">
+            {Object.keys(found).length} / {block.words.length} {t.library.blocks.found}
+          </p>
+        </div>
+      </div>
     </ExerciseShell>
   )
 }
 
 /* -------------------------------------------------------------- dialogue order --- */
 
+/**
+ * A conversation to put back together. The lines wait at the bottom with their speaker's
+ * face on them and go up into the chat one after another; whole, it can be listened to.
+ */
 export function DialogueOrderBlock({
   block,
   answer,
@@ -319,78 +377,192 @@ export function DialogueOrderBlock({
   locked,
   t,
 }: BlockProps<'dialogue_order'>) {
-  const arranged = asStringArray(answer)
-  const bank = block.lines.filter((line) => !arranged.includes(line.id))
   const byId = new Map(block.lines.map((line) => [line.id, line]))
+  const arranged = asStringArray(answer).filter((id) => byId.has(id))
+  const bank = block.lines.filter((line) => !arranged.includes(line.id))
+  // Who is on which side is settled by the lines as dealt, so nobody changes seats while
+  // the conversation is being put in order.
+  const onRight = onTheRight(block.lines.map((line) => line.speaker))
+
+  const board = useRef<HTMLDivElement>(null)
+  useFly(board, arranged.join('|'))
+
+  const voice = useVoice()
+  const keyOf = (id: string) => `${block.id}:${id}`
+  const playing = arranged.some((id) => voice.key === keyOf(id))
+  const whole = bank.length === 0
+  const canSpeak = voice.supported && block.lines.every((line) => isEnglish(line.text))
 
   return (
     <ExerciseShell
+      type="dialogue_order"
       label={t.library.blocks.dialogue}
       prompt={block.prompt}
       hint={t.library.blocks.dialogueHint}
       result={result}
     >
-      <ol className="mb-3 flex min-h-14 flex-col gap-1.5 rounded-md border border-dashed p-2">
-        {arranged.length === 0 ? <li className="text-muted-foreground p-2 text-xs">—</li> : null}
+      <div ref={board}>
+        <ol className="stage-slot flex min-h-24 flex-col gap-3 p-4">
+          {arranged.map((id, at) => {
+            const line = byId.get(id)
+            if (!line) return null
+            const before = byId.get(arranged[at - 1] ?? '')
 
-        {arranged.map((id, index) => {
-          const line = byId.get(id)
-          if (!line) return null
-          const tone = toneFor(result, line.id)
+            return (
+              <li key={id} data-fly={id}>
+                <button
+                  type="button"
+                  disabled={locked}
+                  data-tone={toneFor(result, line.id)}
+                  onClick={() => {
+                    play('drop')
+                    onAnswer(arranged.filter((other) => other !== id))
+                  }}
+                  className="stage-line"
+                >
+                  <Bubble
+                    speaker={line.speaker}
+                    right={onRight(line.speaker)}
+                    named={before?.speaker !== line.speaker}
+                    speaking={voice.key === keyOf(id)}
+                  >
+                    {line.text}
+                  </Bubble>
+                </button>
+              </li>
+            )
+          })}
+        </ol>
 
-          return (
-            <li key={id}>
-              <button
-                type="button"
-                disabled={locked}
-                onClick={() => onAnswer(arranged.filter((other) => other !== id))}
-                className={cn(
-                  'flex w-full items-start gap-2 rounded-md border px-3 py-2 text-left text-sm',
-                  tone ? TONE_CLASS[tone] : 'bg-background border-border',
-                )}
-              >
-                <span className="text-muted-foreground w-4 shrink-0 text-xs tabular-nums">
-                  {index + 1}
-                </span>
-                <span>
-                  <span className="font-semibold">{line.speaker}: </span>
-                  {line.text}
-                </span>
-              </button>
-            </li>
-          )
-        })}
-      </ol>
+        {whole && canSpeak ? (
+          <Button
+            type="button"
+            variant="ghost"
+            data-live-skip
+            className={cn(STAGE_LISTEN, 'mt-4')}
+            onClick={() =>
+              playing
+                ? hush()
+                : say(
+                    arranged.flatMap((id) => {
+                      const line = byId.get(id)
+                      return line
+                        ? {
+                            key: keyOf(id),
+                            text: spoken(line.text),
+                            speaker: voiceOf(castFor(line.speaker)),
+                          }
+                        : []
+                    }),
+                  )
+            }
+          >
+            {playing ? (
+              <SquareIcon className="fill-current" />
+            ) : (
+              <PlayIcon className="fill-current" />
+            )}
+            {playing ? t.library.stage.stop : t.library.stage.sayAll}
+          </Button>
+        ) : null}
 
-      <ul className="flex flex-col gap-1.5">
-        {bank.map((line) => (
-          <li key={line.id}>
-            <button
-              type="button"
-              disabled={locked}
-              onClick={() => onAnswer([...arranged, line.id])}
-              className={cn(
-                'flex w-full items-start gap-2 rounded-md border px-3 py-2 text-left text-sm',
-                TONE_CLASS.idle,
-              )}
-            >
-              <span>
-                <span className="font-semibold">{line.speaker}: </span>
-                {line.text}
-              </span>
-            </button>
-          </li>
-        ))}
-      </ul>
+        {bank.length > 0 ? (
+          <ul className="@2xl:grid-cols-2 mt-4 grid gap-2.5">
+            {bank.map((line) => (
+              <li key={line.id} data-fly={line.id}>
+                <button
+                  type="button"
+                  disabled={locked}
+                  onClick={() => {
+                    play('pick', arranged.length)
+                    onAnswer([...arranged, line.id])
+                  }}
+                  className="stage-piece flex h-full w-full items-center gap-3 p-2.5 pr-4 text-left"
+                >
+                  <Portrait who={castFor(line.speaker)} className="size-11 rounded-xl" />
+                  <span className="min-w-0 leading-snug">
+                    <span className="text-(--w-muted) block text-[13px] font-semibold">
+                      {line.speaker}
+                    </span>
+                    {line.text}
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        ) : null}
+      </div>
     </ExerciseShell>
   )
 }
 
 /* ------------------------------------------------------------------- dictation --- */
 
+/** How many bars the recording is drawn with. */
+const BARS = 34
+
+/**
+ * A voice message: a button, the shape of the sound, and whatever goes at the end of it.
+ * Exported for the editor, where the author listens to what the student will hear.
+ */
+export function VoiceNote({
+  id,
+  speaking,
+  disabled,
+  onPlay,
+  children,
+  t,
+}: {
+  id: string
+  speaking: boolean
+  disabled?: boolean
+  onPlay: () => void
+  children?: React.ReactNode
+  t: BlockProps<'dictation'>['t']
+}) {
+  // Not the sound itself, which nobody has: a shape of its own for each recording.
+  const bars = useMemo(() => {
+    const rand = seededRandom(hashString(id))
+    return Array.from({ length: BARS }, (_, at) =>
+      Math.round(24 + 76 * rand() * Math.sin((Math.PI * (at + 1)) / (BARS + 1)) ** 0.5),
+    )
+  }, [id])
+
+  return (
+    <div className="stage-voice on-deep mb-4">
+      <button
+        type="button"
+        disabled={disabled}
+        onClick={onPlay}
+        aria-label={t.library.blocks.listen}
+        className="stage-voice-play"
+      >
+        {speaking ? (
+          <span className="stage-wave" aria-hidden>
+            <i />
+            <i />
+            <i />
+          </span>
+        ) : (
+          <PlayIcon className="ml-0.5 size-5 fill-current" />
+        )}
+      </button>
+
+      <span className="stage-voiceprint" data-on={speaking || undefined} aria-hidden>
+        {bars.map((height, at) => (
+          <i key={at} style={{ height: `${height}%`, animationDelay: `${(at % 7) * -90}ms` }} />
+        ))}
+      </span>
+
+      {children}
+    </div>
+  )
+}
+
 /**
  * Read aloud by the browser's own voice. No file to host, nothing to download, and a
- * teacher can put a dictation in a lesson in the time it takes to type the sentence.
+ * teacher can put a dictation in a lesson in the time it takes to type the sentence. It
+ * looks like the voice message it feels like.
  */
 export function DictationBlock({
   block,
@@ -412,63 +584,59 @@ export function DictationBlock({
   // The voice is this browser's own, and so is the count of listens: a room shares the
   // text, not one browser's speaker.
   const [plays, setPlays] = useState(0)
-  const [speaking, setSpeaking] = useState(false)
-
-  useEffect(() => () => window.speechSynthesis?.cancel(), [])
-
+  const voice = useVoice()
+  const speaking = voice.key === block.id
   const exhausted = block.plays > 0 && plays >= block.plays
 
   const speak = () => {
     if (supported !== 'yes' || exhausted || speaking) return
 
-    const utterance = new SpeechSynthesisUtterance(block.text)
-    utterance.lang = 'en-US'
-    utterance.rate = block.rate
-    utterance.onend = () => setSpeaking(false)
-    utterance.onerror = () => setSpeaking(false)
-
-    window.speechSynthesis.cancel()
-    setSpeaking(true)
     setPlays((count) => count + 1)
-    window.speechSynthesis.speak(utterance)
+    say({ key: block.id, text: block.text, rate: block.rate })
   }
 
   const words = value.trim() ? value.trim().split(/\s+/).length : 0
 
   return (
-    <ExerciseShell label={t.library.blocks.dictation} prompt={block.prompt} result={result}>
-      <div className="mb-3 flex flex-wrap items-center gap-3">
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          disabled={supported === 'no' || exhausted || speaking}
-          onClick={speak}
-          className="corner-brackets gap-2"
-        >
-          <Volume2Icon className={cn('size-4', speaking && 'animate-pulse')} />
-          {t.library.blocks.listen}
-        </Button>
-
+    <ExerciseShell
+      type="dictation"
+      label={t.library.blocks.dictation}
+      prompt={block.prompt}
+      result={result}
+    >
+      <VoiceNote
+        id={block.id}
+        speaking={speaking}
+        disabled={supported === 'no' || (exhausted && !speaking)}
+        onPlay={speak}
+        t={t}
+      >
         {supported === 'no' ? (
-          <span className="text-destructive text-xs">{t.library.blocks.noSpeech}</span>
+          <span className="text-sm">{t.library.blocks.noSpeech}</span>
         ) : block.plays > 0 ? (
-          <span className="text-muted-foreground text-xs tabular-nums">
-            {Math.max(0, block.plays - plays)} {t.library.blocks.listensLeft}
+          <span
+            role="img"
+            className="stage-plays"
+            aria-label={`${Math.max(0, block.plays - plays)} ${t.library.blocks.listensLeft}`}
+            title={`${Math.max(0, block.plays - plays)} ${t.library.blocks.listensLeft}`}
+          >
+            {Array.from({ length: block.plays }, (_, at) => (
+              <i key={at} data-spent={at < plays || undefined} />
+            ))}
           </span>
         ) : null}
-      </div>
+      </VoiceNote>
 
       <SharedTextarea
         value={value}
         disabled={locked}
         onValue={onAnswer}
         placeholder={t.library.blocks.dictationPlaceholder}
-        rows={3}
-        className="resize-y"
+        spellCheck={false}
+        className={cn(WRITING, 'min-h-[7.1rem]')}
       />
 
-      <p className="text-muted-foreground mt-2 text-xs tabular-nums">
+      <p className="text-(--s-muted) mt-2 text-sm tabular-nums">
         {words} {t.library.blocks.words}
       </p>
     </ExerciseShell>
@@ -476,11 +644,6 @@ export function DictationBlock({
 }
 
 /* ------------------------------------------------------------------ speed round --- */
-
-const GAP_TONE = {
-  correct: 'border-emerald-500 text-emerald-700 dark:text-emerald-300',
-  wrong: 'border-destructive text-destructive line-through decoration-destructive/40',
-} as const
 
 /** Gap-fills against a clock, one after another. Running out of time moves on. */
 export function SpeedRoundBlock({
@@ -516,41 +679,40 @@ export function SpeedRoundBlock({
   }, [running, leads, game, block.secondsPerItem, setGame])
 
   useEffect(() => {
-    if (started && !review) firstInput.current?.focus()
+    if (started && !review) firstInput.current?.focus({ preventScroll: true })
   }, [started, review, index])
 
-  const advance = () => setGame(advanceGame(game))
+  const advance = () => {
+    play('pick', index)
+    setGame(advanceGame(game))
+  }
 
   const setGap = (itemId: string, gapId: string, value: string) =>
     onAnswer({ ...given, [itemId]: { ...(given[itemId] ?? {}), [gapId]: value } })
 
-  if (!started) {
-    return (
-      <ExerciseShell label={t.library.blocks.speedRound} prompt={block.prompt} result={result}>
-        <div className="flex flex-wrap items-center gap-3">
-          <Button
-            type="button"
-            onClick={() => setGame(startGame())}
-            disabled={locked}
-            className="corner-brackets"
-          >
-            {t.library.blocks.speedStart}
-          </Button>
-          <span className="text-muted-foreground text-xs tabular-nums">
-            {block.items.length} × {block.secondsPerItem}
-            {t.library.blocks.seconds}
-          </span>
-        </div>
-      </ExerciseShell>
-    )
-  }
-
-  if (review || !item) {
-    return (
-      <ExerciseShell label={t.library.blocks.speedRound} prompt={block.prompt} result={result}>
-        <ul className="space-y-2">
+  return (
+    <ExerciseShell
+      type="speed_round"
+      label={t.library.blocks.speedRound}
+      prompt={running ? undefined : block.prompt}
+      result={result}
+    >
+      {!started ? (
+        <GameDoor
+          count={block.items.length}
+          seconds={block.secondsPerItem}
+          label={t.library.blocks.speedStart}
+          disabled={locked}
+          onStart={() => setGame(startGame())}
+          t={t}
+        />
+      ) : review || !item ? (
+        <ol className="flex flex-col gap-2">
           {block.items.map((entry) => (
-            <li key={entry.id} className="rounded-md border p-3 text-[15px] leading-[2.2]">
+            <li
+              key={entry.id}
+              className={cn(tileClass(undefined), 'px-4 py-2 text-[1.0625rem] leading-[2.3]')}
+            >
               {entry.segments.map((segment, position) =>
                 segment.kind === 'text' ? (
                   <span key={position} className="whitespace-pre-wrap">
@@ -560,86 +722,74 @@ export function SpeedRoundBlock({
                   <span
                     key={segment.id}
                     className={cn(
-                      'border-input mx-1 inline-block min-w-[6ch] border-b-2 px-1 text-center',
-                      (() => {
-                        const tone = toneFor(result, `${entry.id}:${segment.id}`)
-                        return tone ? GAP_TONE[tone] : ''
-                      })(),
+                      gapClass(
+                        toneFor(result, `${entry.id}:${segment.id}`),
+                        given[entry.id]?.[segment.id] ?? '',
+                      ),
+                      'inline-block min-w-[7ch]',
                     )}
                   >
-                    {given[entry.id]?.[segment.id] || ' '}
+                    {given[entry.id]?.[segment.id] || '\u00a0'}
                   </span>
                 ),
               )}
             </li>
           ))}
-        </ul>
-      </ExerciseShell>
-    )
-  }
+        </ol>
+      ) : (
+        <div>
+          <div className="flex items-center gap-4">
+            <Pips total={block.items.length} index={index} />
+            <Ring key={item.id} left={remaining} of={block.secondsPerItem} className="-mt-12" />
+          </div>
 
-  return (
-    <ExerciseShell label={t.library.blocks.speedRound} prompt={block.prompt} result={result}>
-      <div className="space-y-3">
-        <div className="flex items-center gap-3">
-          <Progress value={(remaining / block.secondsPerItem) * 100} className="h-1.5" />
-          <span className="text-muted-foreground w-10 shrink-0 text-right text-xs tabular-nums">
-            {remaining}
-            {t.library.blocks.seconds}
-          </span>
-        </div>
-
-        <p className="text-[15px] leading-[2.4]">
-          <span className="text-muted-foreground mr-2 text-xs tabular-nums">
-            {index + 1}/{block.items.length}
-          </span>
-          {item.segments.map((segment, position) =>
-            segment.kind === 'text' ? (
-              <span key={position} className="whitespace-pre-wrap">
-                {segment.text}
-              </span>
-            ) : (
-              <SharedField
-                // The item as well as the gap: gaps are numbered from g1 inside every
-                // item, so keying by the gap alone would hand the next item's box the
-                // same instance — and with it the last answer, sitting in a fresh gap.
-                key={`${item.id}:${segment.id}`}
-                ref={
-                  position === item.segments.findIndex((s) => s.kind === 'gap')
-                    ? firstInput
-                    : undefined
-                }
-                value={given[item.id]?.[segment.id] ?? ''}
-                onValue={(next) => setGap(item.id, segment.id, next)}
-                onKeyDown={(event) => {
-                  if (event.key === 'Enter') advance()
-                }}
-                placeholder={segment.hint}
-                aria-label={segment.hint ?? t.library.blocks.fillGaps}
-                autoComplete="off"
-                style={{
-                  width: `${Math.max(6, (given[item.id]?.[segment.id]?.length ?? 0) + 2)}ch`,
-                }}
-                className="border-input focus-visible:border-primary mx-1 border-0 border-b-2 bg-transparent px-1 text-center text-[15px] outline-none"
-              />
-            ),
-          )}
-        </p>
-
-        <div className="flex justify-end">
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            onClick={advance}
-            className="corner-brackets"
+          <p
+            key={item.id}
+            className="stage-step @2xl:text-2xl @2xl:leading-[2.2] my-4 text-xl font-medium leading-[2.2]"
           >
-            {index + 1 >= block.items.length
-              ? t.library.blocks.speedDone
-              : t.library.blocks.speedNext}
-          </Button>
+            {item.segments.map((segment, position) =>
+              segment.kind === 'text' ? (
+                <span key={position} className="whitespace-pre-wrap">
+                  {segment.text}
+                </span>
+              ) : (
+                <SharedField
+                  // The item as well as the gap: gaps are numbered from g1 inside every
+                  // item, so keying by the gap alone would hand the next item's box the
+                  // same instance — and with it the last answer, sitting in a fresh gap.
+                  key={`${item.id}:${segment.id}`}
+                  ref={
+                    position === item.segments.findIndex((s) => s.kind === 'gap')
+                      ? firstInput
+                      : undefined
+                  }
+                  value={given[item.id]?.[segment.id] ?? ''}
+                  onValue={(next) => setGap(item.id, segment.id, next)}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter') advance()
+                  }}
+                  placeholder={segment.hint}
+                  aria-label={segment.hint ?? t.library.blocks.fillGaps}
+                  autoComplete="off"
+                  autoCapitalize="none"
+                  spellCheck={false}
+                  style={gapWidth(given[item.id]?.[segment.id] ?? '', segment.hint)}
+                  className={gapClass(undefined, given[item.id]?.[segment.id] ?? '')}
+                />
+              ),
+            )}
+          </p>
+
+          <div className="flex justify-end">
+            <Button type="button" onClick={advance} className={STAGE_BUTTON}>
+              {index + 1 >= block.items.length
+                ? t.library.blocks.speedDone
+                : t.library.blocks.speedNext}
+              <ArrowRightIcon />
+            </Button>
+          </div>
         </div>
-      </div>
+      )}
     </ExerciseShell>
   )
 }

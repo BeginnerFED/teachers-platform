@@ -1,6 +1,6 @@
 'use client'
 
-import type { ReactNode } from 'react'
+import type { ReactNode, Ref } from 'react'
 import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
 import { cn } from '@/lib/utils'
@@ -12,9 +12,15 @@ import { cn } from '@/lib/utils'
  * That is what makes the canvas the lesson rather than a form about the lesson.
  */
 
+// Every colour is a shade of the letters', because a field has no idea what it lies on:
+// white, the dark of a game, a chosen answer's yellow.
 const FIELD =
-  'w-full min-w-0 rounded bg-transparent outline-none transition-colors hover:bg-muted/50 focus:bg-muted/50 focus:ring-2 focus:ring-ring/40 placeholder:text-muted-foreground/50'
+  'block w-full min-w-0 resize-none field-sizing-content rounded-md bg-transparent outline-none transition-[background-color,box-shadow] duration-150 hover:bg-current/6 focus:bg-current/6 focus:ring-2 focus:ring-current/35 placeholder:font-normal placeholder:text-current/55 -mx-1 px-1'
 
+/**
+ * One piece of text: a question, an answer, a name. It goes on to a second line when it is
+ * long, as the player's does, but holds no line break of its own.
+ */
 export function InlineText({
   value,
   onChange,
@@ -32,29 +38,39 @@ export function InlineText({
   maxLength?: number
 }) {
   return (
-    <input
+    <textarea
       value={value}
-      onChange={(event) => onChange(event.target.value)}
+      onChange={(event) => onChange(event.target.value.replace(/\s*\n\s*/g, ' '))}
+      onKeyDown={(event) => {
+        if (event.key === 'Enter' && !event.nativeEvent.isComposing) event.preventDefault()
+      }}
       placeholder={placeholder}
       aria-label={label ?? placeholder}
       maxLength={maxLength}
-      className={cn(FIELD, '-mx-1 px-1', className)}
+      rows={1}
+      className={cn(FIELD, className)}
     />
   )
 }
 
 /** Grows with its content, so a paragraph being written never scrolls inside itself. */
 export function InlineTextarea({
+  ref,
   value,
   onChange,
+  onFocus,
+  onBlur,
   placeholder,
   className,
   label,
   maxLength,
   rows = 1,
 }: {
+  ref?: Ref<HTMLTextAreaElement>
   value: string
   onChange: (value: string) => void
+  onFocus?: () => void
+  onBlur?: () => void
   placeholder?: string
   className?: string
   label?: string
@@ -63,13 +79,16 @@ export function InlineTextarea({
 }) {
   return (
     <textarea
+      ref={ref}
+      onFocus={onFocus}
+      onBlur={onBlur}
       value={value}
       onChange={(event) => onChange(event.target.value)}
       placeholder={placeholder}
       aria-label={label ?? placeholder}
       maxLength={maxLength}
       rows={rows}
-      className={cn(FIELD, 'field-sizing-content -mx-1 resize-none px-1', className)}
+      className={cn(FIELD, className)}
     />
   )
 }
@@ -88,7 +107,7 @@ export function Settings({ children, className }: { children: ReactNode; classNa
   return (
     <div
       className={cn(
-        'bg-background border-border/60 text-muted-foreground absolute -top-3 left-3 z-10 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-full border px-2.5 py-0.5 text-xs opacity-0 shadow-sm transition-opacity focus-within:opacity-100 group-hover/block:opacity-100',
+        'bg-background border-border/60 text-muted-foreground absolute -top-3 left-4 z-10 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-full border px-2.5 py-0.5 text-xs opacity-0 shadow-sm transition-opacity focus-within:opacity-100 group-hover/block:opacity-100',
         // Stays while a select inside it is open: the pointer is on the menu, not the block.
         'has-data-[state=open]:opacity-100',
         'max-sm:static max-sm:mb-1 max-sm:border-0 max-sm:bg-transparent max-sm:px-0 max-sm:opacity-100 max-sm:shadow-none',

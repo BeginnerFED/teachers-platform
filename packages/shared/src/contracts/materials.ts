@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { LEVELS, type Level } from '../constants'
 import type { Enums } from '../database.types'
+import type { World } from '../worlds'
 import { blockDraftsSchema, type BlockDraft, type StudentBlock } from './blocks'
 import { paginationQuery, queryFlag } from './pagination'
 
@@ -177,6 +178,8 @@ export type MaterialListItem = {
    */
   durationMinutes: number | null
   stepCount: number
+  /** Where it happens, read off its words: the picture on its card is the one it opens with. */
+  world: World
   /** Null on a platform material — the library speaks for the platform, not a person. */
   owner: MaterialOwner | null
   /** Whether the caller can edit it, so the UI does not have to re-derive the rule. */

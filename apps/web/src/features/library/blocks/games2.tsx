@@ -1,16 +1,33 @@
 'use client'
 
-import { useState } from 'react'
-import { CheckIcon, RotateCcwIcon } from 'lucide-react'
+import { useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
+import { ArrowDownIcon, ArrowRightIcon, CheckIcon, RotateCcwIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
-import { SharedInput } from './shared-text'
+import type { Messages } from '@/messages'
+import { Balloons, WordBoxes } from '../stage/balloons'
+import { STAGE_LISTEN } from '../stage/controls'
+import { useFly } from '../stage/flip'
+import { SayButton } from '../stage/say-button'
+import { play } from '../stage/sound'
+import { SharedField } from './shared-text'
 import { ExerciseShell } from './shell'
-import { isStrings, shape, TONE_CLASS, toneFor, useBlockState, type BlockProps } from './types'
+import {
+  boardOf,
+  isStrings,
+  shape,
+  tileClass,
+  toneFor,
+  useBlockState,
+  type BlockProps,
+  type Tone,
+} from './types'
 
 /** The second set of games: letters, words in sentences, and a crossword. */
 
-const ALPHABET = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ']
+/** Laid out as on a keyboard, which is where hands already know the letters are. */
+const KEYS = ['QWERTYUIOP', 'ASDFGHJKL', 'ZXCVBNM']
 
 const asStringMap = (answer: unknown): Record<string, string> =>
   answer !== null && typeof answer === 'object' && !Array.isArray(answer)
@@ -37,12 +54,14 @@ const asNumbers = (answer: unknown): number[] =>
 
 const hangmanShape = shape<{ guessed: string[] }>({ guessed: isStrings })
 
-/** Practice: the word is here so its letters can be shown as they are found. */
+/**
+ * Practice: the word is here so its letters can be shown as they are found. The cat is up
+ * in the air on as many balloons as there are mistakes to make, and comes down as they pop.
+ */
 export function HangmanBlock({ block, ui, onUi, t }: BlockProps<'hangman'>) {
   // The letters tried so far are the game; in a live lesson, the room's game.
   const [state, setState] = useBlockState(ui, onUi, { guessed: [] as string[] }, hangmanShape)
   const guessed = new Set(state.guessed)
-  const guess = (letter: string) => setState({ guessed: [...state.guessed, letter] })
 
   const letters = [...block.word]
   const misses = [...guessed].filter((letter) => !letters.includes(letter))
@@ -50,79 +69,92 @@ export function HangmanBlock({ block, ui, onUi, t }: BlockProps<'hangman'>) {
   const lost = misses.length >= block.maxMisses
   const over = won || lost
 
-  return (
-    <ExerciseShell label={t.library.blocks.hangman} prompt={block.prompt} hint={block.hint}>
-      <div className="mb-4 flex flex-wrap justify-center gap-1.5">
-        {letters.map((letter, index) => (
-          <span
-            key={index}
-            className={cn(
-              'flex size-9 items-center justify-center rounded-md border-b-2 text-lg font-semibold uppercase',
-              guessed.has(letter) || lost ? 'border-foreground/60' : 'border-input',
-              lost && !guessed.has(letter) && 'text-destructive',
-            )}
-          >
-            {guessed.has(letter) || lost ? letter : ''}
-          </span>
-        ))}
-      </div>
+  const guess = (letter: string) => {
+    const next = [...state.guessed, letter]
+    if (!letters.includes(letter)) {
+      play('pop')
+      if (misses.length + 1 >= block.maxMisses) play('wrong')
+    } else if (letters.every((one) => next.includes(one))) {
+      play('right')
+    } else {
+      play('pick', next.length - misses.length)
+    }
+    setState({ guessed: next })
+  }
 
-      <div className="mb-3 flex flex-wrap justify-center gap-1">
-        {ALPHABET.map((letter) => {
-          const used = guessed.has(letter)
-          const hit = used && letters.includes(letter)
+  return (
+    <ExerciseShell
+      type="hangman"
+      label={t.library.blocks.hangman}
+      prompt={block.prompt}
+      hint={block.hint}
+    >
+      <Balloons
+        total={block.maxMisses}
+        popped={misses.length}
+        state={won ? 'won' : lost ? 'lost' : 'flying'}
+        label={`${t.library.blocks.hangmanMisses}: ${misses.length} / ${block.maxMisses}`}
+      />
+
+      <WordBoxes length={letters.length}>
+        {letters.map((letter, index) => {
+          const shown = guessed.has(letter) || lost
 
           return (
-            <button
-              key={letter}
-              type="button"
-              disabled={used || over}
-              onClick={() => guess(letter)}
-              className={cn(
-                'size-8 rounded-md border text-sm font-medium transition-colors',
-                used ? (hit ? TONE_CLASS.correct : TONE_CLASS.wrong) : TONE_CLASS.idle,
-                used && 'opacity-70',
-              )}
-            >
-              {letter}
-            </button>
-          )
-        })}
-      </div>
-
-      <div className="text-muted-foreground flex flex-wrap items-center justify-between gap-2 text-xs tabular-nums">
-        <span className="flex items-center gap-1.5">
-          {t.library.blocks.hangmanMisses}:
-          {Array.from({ length: block.maxMisses }, (_, index) => (
             <span
               key={index}
-              className={cn(
-                'size-2 rounded-full',
-                index < misses.length ? 'bg-destructive' : 'bg-muted-foreground/30',
-              )}
-            />
-          ))}
-        </span>
-
-        {over ? (
-          <span
-            className={cn('flex items-center gap-2', won ? 'text-emerald-600' : 'text-destructive')}
-          >
-            {won ? <CheckIcon className="size-3.5" /> : null}
-            {won ? t.library.blocks.hangmanWon : `${t.library.blocks.hangmanLost} ${block.word}`}
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              className="h-6 gap-1 px-2 text-xs"
-              onClick={() => setState({ guessed: [] })}
+              className="stage-letter-box"
+              data-shown={shown || undefined}
+              data-missed={(lost && !guessed.has(letter)) || undefined}
             >
-              <RotateCcwIcon className="size-3" />
-              {t.library.blocks.memoryRestart}
-            </Button>
+              {shown ? <span className="stage-pop">{letter}</span> : null}
+            </span>
+          )
+        })}
+      </WordBoxes>
+
+      {over ? (
+        <div className="stage-pop flex flex-wrap items-center justify-center gap-x-4 gap-y-3 text-center text-[1.0625rem] font-semibold">
+          <span>
+            {won ? t.library.blocks.hangmanWon : `${t.library.blocks.hangmanLost} ${block.word}`}
           </span>
-        ) : null}
-      </div>
+          <Button
+            type="button"
+            variant="ghost"
+            className={STAGE_LISTEN}
+            onClick={() => {
+              play('flip')
+              setState({ guessed: [] })
+            }}
+          >
+            <RotateCcwIcon />
+            {t.library.blocks.memoryRestart}
+          </Button>
+        </div>
+      ) : (
+        <div className="mx-auto flex max-w-[34rem] flex-col gap-1.5">
+          {KEYS.map((row) => (
+            <div key={row} className="@2xl:gap-1.5 flex justify-center gap-1">
+              {[...row].map((letter) => {
+                const used = guessed.has(letter)
+
+                return (
+                  <button
+                    key={letter}
+                    type="button"
+                    disabled={used}
+                    onClick={() => guess(letter)}
+                    data-hit={used ? letters.includes(letter) : undefined}
+                    className="stage-typekey"
+                  >
+                    {letter}
+                  </button>
+                )
+              })}
+            </div>
+          ))}
+        </div>
+      )}
     </ExerciseShell>
   )
 }
@@ -156,78 +188,144 @@ export function AnagramBlock({
 }: BlockProps<'anagram'>) {
   const given = asStringMap(answer)
 
-  const set = (itemId: string, indexes: number[], letters: string[]) =>
-    onAnswer({ ...given, [itemId]: indexes.map((i) => letters[i] ?? '').join('') })
-
   return (
     <ExerciseShell
+      type="anagram"
       label={t.library.blocks.anagram}
       prompt={block.prompt}
       hint={t.library.blocks.anagramHint}
       result={result}
     >
-      <ul className="space-y-3">
-        {block.items.map((item) => {
-          const picked = tilesOf(given[item.id] ?? '', item.letters)
-          const tone = toneFor(result, item.id)
-
-          return (
-            <li key={item.id} className="space-y-2">
-              <div
-                className={cn(
-                  'flex min-h-11 flex-wrap items-center gap-1 rounded-md border px-2 py-1.5',
-                  tone ? TONE_CLASS[tone] : 'border-dashed',
-                )}
-              >
-                {picked.length === 0 ? (
-                  <span className="text-muted-foreground text-xs">{item.hint ?? '—'}</span>
-                ) : null}
-                {picked.map((index, position) => (
-                  <button
-                    key={`${index}-${position}`}
-                    type="button"
-                    disabled={locked}
-                    onClick={() =>
-                      set(
-                        item.id,
-                        picked.filter((_, p) => p !== position),
-                        item.letters,
-                      )
-                    }
-                    className="bg-background flex size-8 items-center justify-center rounded border text-sm font-medium uppercase"
-                  >
-                    {item.letters[index]}
-                  </button>
-                ))}
-              </div>
-
-              <div className="flex flex-wrap gap-1">
-                {item.letters.map((letter, index) => (
-                  <button
-                    key={index}
-                    type="button"
-                    disabled={locked || picked.includes(index)}
-                    onClick={() => set(item.id, [...picked, index], item.letters)}
-                    className={cn(
-                      'flex size-8 items-center justify-center rounded-md border text-sm font-medium uppercase transition-colors',
-                      picked.includes(index)
-                        ? 'text-muted-foreground/30 border-dashed'
-                        : TONE_CLASS.idle,
-                    )}
-                  >
-                    {letter}
-                  </button>
-                ))}
-              </div>
-            </li>
-          )
-        })}
+      <ul className="flex flex-col gap-7">
+        {block.items.map((item) => (
+          <li key={item.id}>
+            <AnagramWord
+              id={`${block.id}:${item.id}`}
+              letters={item.letters}
+              hint={item.hint}
+              word={given[item.id] ?? ''}
+              tone={toneFor(result, item.id)}
+              locked={locked}
+              onWord={(word) => onAnswer({ ...given, [item.id]: word })}
+              t={t}
+            />
+          </li>
+        ))}
       </ul>
     </ExerciseShell>
   )
 }
 
+/** One word: a place for each letter, and the letters, which fly to them. */
+function AnagramWord({
+  id,
+  letters,
+  hint,
+  word,
+  tone,
+  locked,
+  onWord,
+  t,
+}: {
+  id: string
+  letters: string[]
+  hint?: string
+  word: string
+  tone: Tone
+  locked?: boolean
+  onWord: (word: string) => void
+  t: Messages
+}) {
+  const board = useRef<HTMLDivElement>(null)
+  const picked = tilesOf(word, letters)
+  const spell = (indexes: number[]) => onWord(indexes.map((i) => letters[i] ?? '').join(''))
+  const full = picked.length === letters.length
+
+  useFly(board, picked.join('.'))
+
+  return (
+    <div
+      ref={board}
+      style={
+        {
+          '--n': letters.length,
+          // On a phone a long word takes two rows, so that its letters stay big enough to tap.
+          '--row': letters.length > 7 ? Math.ceil(letters.length / 2) : letters.length,
+        } as React.CSSProperties
+      }
+    >
+      {hint ? <p className="mb-2.5 text-[1.0625rem] font-medium">{hint}</p> : null}
+
+      <div
+        data-tone={tone}
+        className={cn('flex min-h-12 items-center gap-3', tone && 'stage-mark-in')}
+      >
+        <div className="stage-tiles">
+          {letters.map((_, position) => {
+            const index = picked[position]
+
+            return index === undefined ? (
+              <span key={`_${position}`} className="stage-hole" aria-hidden />
+            ) : (
+              <button
+                key={index}
+                type="button"
+                data-fly={index}
+                disabled={locked}
+                onClick={() => {
+                  play('drop')
+                  spell(picked.filter((_, p) => p !== position))
+                }}
+                className={cn('stage-piece', tone && `is-${tone}`)}
+              >
+                {letters[index]}
+              </button>
+            )
+          })}
+        </div>
+        {full ? <SayButton id={id} text={word} t={t} /> : null}
+      </div>
+
+      {locked ? null : (
+        <div className="stage-tiles mt-3">
+          {letters.map((letter, index) => {
+            const gone = picked.includes(index)
+
+            return (
+              <button
+                key={index}
+                type="button"
+                data-fly={gone ? undefined : index}
+                disabled={gone}
+                onClick={() => {
+                  play(full ? 'right' : 'pick', picked.length)
+                  spell([...picked, index])
+                }}
+                className={cn('stage-piece', gone && 'is-gone')}
+              >
+                {letter}
+              </button>
+            )
+          })}
+        </div>
+      )}
+    </div>
+  )
+}
+
 /* -------------------------------------------------------------- spot the mistake --- */
+
+/** A red pen's circle: not quite closed, and not quite round. */
+export function PenCircle() {
+  return (
+    <svg className="stage-circle" viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden>
+      <path
+        d="M20 7C44 0 84 1 95 14c8 12-16 23-45 23C20 37 2 29 5 17 8 7 32 3 60 4"
+        vectorEffect="non-scaling-stroke"
+      />
+    </svg>
+  )
+}
 
 export function SpotMistakeBlock({
   block,
@@ -241,12 +339,13 @@ export function SpotMistakeBlock({
 
   return (
     <ExerciseShell
+      type="spot_mistake"
       label={t.library.blocks.spotMistake}
       prompt={block.prompt}
       hint={t.library.blocks.spotHint}
       result={result}
     >
-      <ul className="space-y-2">
+      <ul className="flex flex-col gap-2.5">
         {block.items.map((item) => {
           const tone = toneFor(result, item.id)
           const chosen = given[item.id]
@@ -254,9 +353,11 @@ export function SpotMistakeBlock({
           return (
             <li
               key={item.id}
+              data-tone={tone}
               className={cn(
-                'rounded-md border p-3 text-[15px] leading-loose',
-                tone ? TONE_CLASS[tone] : 'border-border',
+                tileClass(tone),
+                tone && 'stage-mark-in',
+                'px-4 py-3 text-lg leading-[1.9]',
               )}
             >
               {item.words.map((word, index) => (
@@ -264,15 +365,15 @@ export function SpotMistakeBlock({
                   key={index}
                   type="button"
                   disabled={locked}
-                  onClick={() => onAnswer({ ...given, [item.id]: index })}
-                  className={cn(
-                    'mr-1.5 rounded px-1 transition-colors',
-                    chosen === index
-                      ? 'bg-primary/15 ring-primary ring-1'
-                      : 'hover:bg-muted decoration-dotted underline-offset-4 hover:underline',
-                  )}
+                  aria-pressed={chosen === index}
+                  onClick={() => {
+                    play('tap')
+                    onAnswer({ ...given, [item.id]: index })
+                  }}
+                  className="stage-tapword mr-[3px]"
                 >
                   {word}
+                  {chosen === index ? <PenCircle /> : null}
                 </button>
               ))}
             </li>
@@ -299,17 +400,19 @@ export function HighlightWordsBlock({
     const next = new Set(selected)
     if (next.has(index)) next.delete(index)
     else next.add(index)
+    play(next.has(index) ? 'pick' : 'drop', next.size)
     onAnswer([...next].sort((a, b) => a - b))
   }
 
   return (
     <ExerciseShell
+      type="highlight_words"
       label={t.library.blocks.highlight}
       prompt={block.prompt}
       hint={t.library.blocks.highlightHint}
       result={result}
     >
-      <p className="text-[15px] leading-loose">
+      <p className="text-lg leading-[2.1]">
         {block.words.map((word, index) => {
           // After marking: a target the student found is green, one they missed is
           // underlined, and something they tapped that was not asked for is red.
@@ -329,15 +432,10 @@ export function HighlightWordsBlock({
               key={index}
               type="button"
               disabled={locked}
+              aria-pressed={selected.has(index)}
+              data-tone={tone}
               onClick={() => toggle(index)}
-              className={cn(
-                'mr-1.5 rounded px-1 transition-colors',
-                tone === 'correct' && 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300',
-                tone === 'wrong' && 'bg-destructive/10 text-destructive line-through',
-                tone === 'missed' && 'decoration-primary underline decoration-2 underline-offset-4',
-                !tone && selected.has(index) && 'bg-primary/15 ring-primary ring-1',
-                !tone && !selected.has(index) && 'hover:bg-muted',
-              )}
+              className="stage-tapword stage-marker mr-[3px]"
             >
               {word}
             </button>
@@ -345,10 +443,10 @@ export function HighlightWordsBlock({
         })}
       </p>
 
-      <p className="text-muted-foreground mt-3 text-xs tabular-nums">
+      <p className="text-(--s-muted) mt-4 text-sm tabular-nums">
         {selected.size} {t.library.blocks.found}
         {result && result.parts.precision === false
-          ? ` · ${t.library.blocks.highlightPrecision}`
+          ? `, ${t.library.blocks.highlightPrecision}`
           : ''}
       </p>
     </ExerciseShell>
@@ -374,7 +472,6 @@ export function CrosswordBlock({
   t,
 }: BlockProps<'crossword'>) {
   const given = asStringMap(answer)
-  const [active, setActive] = useState<string | null>(block.entries[0]?.id ?? null)
 
   const lengthOf = new Map(block.entries.map((entry) => [entry.id, entry.length]))
   const placements = block.placements.filter((p) => lengthOf.has(p.id))
@@ -387,6 +484,11 @@ export function CrosswordBlock({
     return (ar ?? 0) - (br ?? 0) || (ac ?? 0) - (bc ?? 0)
   })
   const numberOf = (p: Placement) => starts.indexOf(`${p.r},${p.c}`) + 1
+  const listOf = (dir: Placement['dir']) =>
+    placements.filter((p) => p.dir === dir).sort((a, b) => numberOf(a) - numberOf(b))
+  // The order the clues are printed in, which is the order to go through them in.
+  const inOrder = [...listOf('across'), ...listOf('down')]
+  const [active, setActive] = useState<string | null>(inOrder[0]?.id ?? null)
 
   // What each cell shows: the active entry's letter wins at a crossing.
   const cellLetter = new Map<string, string>()
@@ -401,14 +503,15 @@ export function CrosswordBlock({
     })
   }
 
-  const activePlacement = placements.find((p) => p.id === active)
-  const activeCells = new Set(
-    activePlacement
-      ? cellsOf(activePlacement, lengthOf.get(activePlacement.id) ?? 0).map((c) => `${c.r},${c.c}`)
-      : [],
-  )
+  const { rows, cols } = boardOf(cellEntries.keys())
 
-  const toneOfCell = (key: string) => {
+  const activePlacement = placements.find((p) => p.id === active)
+  const activeCells = activePlacement
+    ? cellsOf(activePlacement, lengthOf.get(activePlacement.id) ?? 0).map((c) => `${c.r},${c.c}`)
+    : []
+  const cursor = locked ? undefined : activeCells[(given[active ?? ''] ?? '').length]
+
+  const toneOfCell = (key: string): Tone => {
     if (!result) return undefined
     const ids = cellEntries.get(key) ?? []
     if (ids.some((id) => result.parts[id] === false)) return 'wrong'
@@ -417,113 +520,144 @@ export function CrosswordBlock({
   }
 
   const activeEntry = block.entries.find((entry) => entry.id === active)
+  const box = useRef<HTMLInputElement>(null)
+  /**
+   * Whoever asks for a clue means to write its word. The box for it is a new one (see
+   * below), so it is put there at once and given the caret within the same tap: a phone
+   * brings the keyboard up for nothing later than that.
+   */
+  const pick = (id: string | null) => {
+    play('tap')
+    flushSync(() => setActive(id))
+    box.current?.focus()
+  }
+  /** The next clue still short of letters, going round from this one. */
+  const onwards = () => {
+    const from = inOrder.findIndex((p) => p.id === active)
+    const rest = [...inOrder.slice(from + 1), ...inOrder.slice(0, from)]
+    const next = rest.find((p) => (given[p.id] ?? '').length < (lengthOf.get(p.id) ?? 0))
+    if (next) pick(next.id)
+  }
 
   return (
     <ExerciseShell
+      type="crossword"
       label={t.library.blocks.crossword}
       prompt={block.prompt}
       hint={t.library.blocks.crosswordHint}
       result={result}
     >
-      <div className="flex flex-col gap-4 lg:flex-row lg:items-start">
+      {activeEntry && activePlacement ? (
+        <div className="stage-clue">
+          <span className="stage-key" aria-hidden>
+            {numberOf(activePlacement)}
+          </span>
+          <span className="min-w-[14ch] flex-1 leading-snug">{activeEntry.clue}</span>
+          <SharedField
+            // One box serves every clue, so it is named after the clue it is serving:
+            // otherwise moving to the next one keeps the letters typed into the last.
+            key={activeEntry.id}
+            ref={box}
+            value={given[activeEntry.id] ?? ''}
+            disabled={locked}
+            maxLength={activeEntry.length}
+            autoComplete="off"
+            autoCapitalize="characters"
+            spellCheck={false}
+            aria-label={activeEntry.clue}
+            transform={(raw) => raw.toUpperCase().replace(/[^A-Z]/g, '')}
+            onValue={(next) => {
+              if (next.length > (given[activeEntry.id] ?? '').length) play('pick', next.length - 1)
+              onAnswer({ ...given, [activeEntry.id]: next })
+            }}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter') onwards()
+            }}
+            style={{ '--len': activeEntry.length } as React.CSSProperties}
+            className="stage-spell"
+          />
+        </div>
+      ) : null}
+
+      <div className="@2xl:flex-row @2xl:items-start flex flex-col gap-7">
         <div
-          className="grid w-fit shrink-0 gap-px"
-          style={{ gridTemplateColumns: `repeat(${block.size}, minmax(0, 1fr))` }}
+          className="stage-cells @2xl:max-w-[58%] shrink-0"
+          style={{ '--n': cols } as React.CSSProperties}
         >
-          {Array.from({ length: block.size * block.size }, (_, index) => {
-            const r = Math.floor(index / block.size)
-            const c = index % block.size
+          {Array.from({ length: rows * cols }, (_, index) => {
+            const r = Math.floor(index / cols)
+            const c = index % cols
             const key = `${r},${c}`
             const ids = cellEntries.get(key)
-            if (!ids) return <span key={key} className="size-7 sm:size-8" />
+            if (!ids) return <span key={key} />
 
             const start = placements.find((p) => p.r === r && p.c === c)
-            const tone = toneOfCell(key)
 
             return (
               <button
                 key={key}
                 type="button"
                 disabled={locked}
-                onClick={() => setActive(ids[0] ?? null)}
-                className={cn(
-                  'relative flex size-7 items-center justify-center rounded-sm border text-sm font-semibold uppercase sm:size-8',
-                  tone
-                    ? TONE_CLASS[tone]
-                    : activeCells.has(key)
-                      ? 'border-primary bg-primary/10'
-                      : 'border-border bg-background',
-                )}
+                tabIndex={-1}
+                aria-hidden
+                // A crossing belongs to two words: tapping it again asks for the other.
+                onClick={() =>
+                  pick(ids[(ids.indexOf(active ?? '') + 1) % ids.length] ?? ids[0] ?? null)
+                }
+                data-active={(!locked && activeCells.includes(key)) || undefined}
+                data-cursor={key === cursor || undefined}
+                data-tone={toneOfCell(key)}
+                className="stage-cell"
               >
-                {start ? (
-                  <span className="text-muted-foreground absolute left-0.5 top-0 text-[8px] leading-none">
-                    {numberOf(start)}
-                  </span>
-                ) : null}
+                {start ? <i>{numberOf(start)}</i> : null}
                 {cellLetter.get(key) ?? ''}
               </button>
             )
           })}
         </div>
 
-        <div className="min-w-0 flex-1 space-y-3 text-sm">
-          {activeEntry && activePlacement ? (
-            <div className="flex flex-wrap items-center gap-2 rounded-md border p-3">
-              <span className="text-muted-foreground text-xs tabular-nums">
-                {numberOf(activePlacement)} {activePlacement.dir === 'across' ? '→' : '↓'}
-              </span>
-              <span className="flex-1">{activeEntry.clue}</span>
-              <SharedInput
-                // One box serves every clue, so it is named after the clue it is serving:
-                // otherwise moving to the next one keeps the letters typed into the last.
-                key={activeEntry.id}
-                value={given[activeEntry.id] ?? ''}
-                disabled={locked}
-                maxLength={activeEntry.length}
-                autoComplete="off"
-                transform={(raw) => raw.toUpperCase().replace(/[^A-Z]/g, '')}
-                onValue={(next) => onAnswer({ ...given, [activeEntry.id]: next })}
-                className="h-8 w-40 font-mono text-sm uppercase tracking-widest"
-              />
-            </div>
-          ) : null}
-
+        <div className="min-w-0 flex-1 space-y-5">
           {(['across', 'down'] as const).map((dir) => {
-            const list = placements
-              .filter((p) => p.dir === dir)
-              .sort((a, b) => numberOf(a) - numberOf(b))
+            const list = listOf(dir)
             if (list.length === 0) return null
 
             return (
               <div key={dir}>
-                <p className="text-muted-foreground mb-1 text-[11px] font-medium uppercase tracking-wide">
+                <p className="mb-1.5 flex items-center gap-1.5 text-sm font-semibold">
+                  {dir === 'across' ? (
+                    <ArrowRightIcon className="size-4" />
+                  ) : (
+                    <ArrowDownIcon className="size-4" />
+                  )}
                   {dir === 'across' ? t.library.blocks.across : t.library.blocks.down}
                 </p>
-                <ol className="space-y-0.5">
+                <ol className="flex flex-col gap-0.5">
                   {list.map((p) => {
                     const entry = block.entries.find((e) => e.id === p.id)
                     if (!entry) return null
                     const tone = toneFor(result, p.id)
+                    const filled = (given[p.id] ?? '').length >= entry.length
 
                     return (
                       <li key={p.id}>
                         <button
                           type="button"
-                          onClick={() => setActive(p.id)}
-                          className={cn(
-                            'flex w-full items-start gap-2 rounded px-1.5 py-0.5 text-left transition-colors',
-                            active === p.id ? 'bg-primary/10' : 'hover:bg-muted',
-                            tone === 'correct' && 'text-emerald-700 dark:text-emerald-300',
-                            tone === 'wrong' && 'text-destructive',
-                          )}
+                          onClick={() => pick(p.id)}
+                          aria-current={active === p.id || undefined}
+                          data-tone={tone}
+                          data-filled={filled || undefined}
+                          className="stage-clueline"
                         >
-                          <span className="text-muted-foreground w-5 shrink-0 text-xs tabular-nums">
+                          <span className="w-5 shrink-0 font-semibold tabular-nums">
                             {numberOf(p)}
                           </span>
-                          <span>
+                          <span className="min-w-0 flex-1">
                             {entry.clue}{' '}
-                            <span className="text-muted-foreground text-xs">({entry.length})</span>
+                            <span className="text-(--s-muted) tabular-nums">({entry.length})</span>
                           </span>
+                          {filled || tone === 'correct' ? (
+                            <CheckIcon className="mt-0.5 size-4 shrink-0" strokeWidth={3} />
+                          ) : null}
                         </button>
                       </li>
                     )

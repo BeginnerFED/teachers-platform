@@ -1,6 +1,7 @@
 import { notFound } from 'next/navigation'
 import { getPlayableMaterial } from '@/features/library/api'
 import { MaterialPlayer } from '@/features/library/components/material-player'
+import { Visited } from '@/features/recent/recent'
 import { requireTeachingAccess } from '@/features/settings/teaching-access'
 import { ApiError } from '@/lib/api/errors'
 import { requireRole } from '@/lib/auth'
@@ -29,5 +30,10 @@ export default async function PlayMaterialPage({
     throw error
   })
 
-  return <MaterialPlayer material={material} backHref={`/library/${materialId}`} t={t} />
+  return (
+    <>
+      <Visited kind="lesson" title={material.title} />
+      <MaterialPlayer material={material} backHref={`/library/${materialId}`} t={t} />
+    </>
+  )
 }

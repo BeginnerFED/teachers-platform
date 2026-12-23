@@ -123,7 +123,7 @@ export function LibraryBrowser({
           </TabsList>
         </Tabs>
 
-        <div className="relative flex-1 sm:max-w-[260px]">
+        <div className="relative min-w-44 flex-1 sm:max-w-[260px]">
           <SearchIcon className="text-muted-foreground pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2" />
 
           <Input

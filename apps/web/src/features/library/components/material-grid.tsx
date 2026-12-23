@@ -5,7 +5,7 @@ import type { Messages } from '@/messages'
 import { MaterialCard } from './material-card'
 
 // A fourth column on a wide monitor. Three columns across 1900px gives each card more
-// width than its two lines of text can fill, and the emptiness lands inside the card.
+// width than its picture and two lines of text have a use for.
 const GRID = 'grid gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4'
 
 /** Cards after the eighth arrive together; a long shelf should land, not trickle. */
@@ -76,12 +76,15 @@ export function MaterialGridSkeleton({ cards = 6 }: { cards?: number }) {
       {Array.from({ length: cards }, (_, index) => (
         <div
           key={index}
-          className="border-border/60 bg-card flex flex-col gap-3 rounded-2xl border p-4"
+          className="border-border/60 bg-card flex flex-col overflow-hidden rounded-2xl border"
         >
-          <Skeleton className="h-5 w-3/4" />
-          <div className="flex items-center gap-2">
-            <Skeleton className="h-5 w-9 rounded-full" />
-            <Skeleton className="h-3 w-28" />
+          <Skeleton className="aspect-[2/1] w-full rounded-none" />
+          <div className="flex flex-col gap-3 p-4">
+            <Skeleton className="h-5 w-3/4" />
+            <div className="flex items-center gap-2">
+              <Skeleton className="h-5 w-9 rounded-full" />
+              <Skeleton className="h-3 w-28" />
+            </div>
           </div>
         </div>
       ))}

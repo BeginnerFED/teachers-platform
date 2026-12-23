@@ -67,6 +67,7 @@ export function useAttention(
     if (!root) return
 
     let typingSaidAt = 0
+    let held: Element | null = null
 
     const onSelection = () => {
       const { stepId: step, send: tell } = latest.current
@@ -112,6 +113,7 @@ export function useAttention(
       const block = blockOf(event.target as Node, root)
       if (!block) return
 
+      held = event.target instanceof Element ? event.target : null
       said.current.focus = true
       tell.focus({
         stepId: step,
@@ -120,6 +122,16 @@ export function useAttention(
         kind: 'focus',
       })
     }
+
+    // A button that takes itself away when it is pressed — "next" — fires no blur either, and
+    // its number now belongs to whatever came in its place.
+    const gone = new MutationObserver(() => {
+      if (!held || held.isConnected) return
+      held = null
+      if (!said.current.focus) return
+      said.current.focus = false
+      latest.current.send.focus(null)
+    })
 
     const onFocusOut = (event: FocusEvent) => {
       // Moving between boxes sends the next focus; leaving the lesson sends nothing.
@@ -160,8 +172,10 @@ export function useAttention(
     root.addEventListener('focusout', onFocusOut)
     root.addEventListener('pointerdown', onPointerDown)
     root.addEventListener('input', onInput)
+    gone.observe(root, { childList: true, subtree: true })
 
     return () => {
+      gone.disconnect()
       document.removeEventListener('selectionchange', onSelection)
       root.removeEventListener('focusin', onFocusIn)
       root.removeEventListener('focusout', onFocusOut)

@@ -47,6 +47,80 @@ const crossword = block({
   ],
 })
 
+const rolePlay = block({
+  id: 'rp',
+  type: 'role_play',
+  character: 'Mrs Whitmore',
+  role: 'Receptionist',
+  turns: [
+    {
+      id: 't1',
+      says: 'My parrot needs a room.',
+      mood: 'cross',
+      choices: [
+        { id: 'c1', text: 'Of course. What is his name?', reply: 'Captain!', best: true },
+        { id: 'c2', text: 'No parrots.', reply: 'How rude!', mood: 'cross' },
+      ],
+    },
+  ],
+})
+
+const wheel = block({
+  id: 'wh',
+  type: 'wheel',
+  items: ['Sea?', 'Mountains?', 'City?'].map((text, i) => ({ id: `w${i}`, text })),
+})
+
+describe('role play and the wheel', () => {
+  it('are practice: there are no marks to give', () => {
+    for (const practice of [rolePlay, wheel]) {
+      expect(answerableUnits(practice)).toEqual([])
+      expect(gradeBlock(practice, ['c1']).parts).toEqual({})
+    }
+    expect(toStudentBlock(wheel, () => 0)).toEqual(wheel)
+  })
+
+  it('mix the lines of a turn, whole and in the same order for everybody', () => {
+    const lines = Array.from({ length: 4 }, (_, i) => ({ id: `c${i}`, text: `Line ${i}` }))
+    const long = block({
+      id: 'rp',
+      type: 'role_play',
+      character: 'Leo',
+      turns: Array.from({ length: 6 }, (_, i) => ({ id: `t${i}`, says: 'Hi!', choices: lines })),
+    }) as Extract<Block, { type: 'role_play' }>
+    const orderIn = (rand: () => number) =>
+      (toStudentBlock(long, rand) as typeof long).turns.map((turn) => turn.choices.map((c) => c.id))
+
+    expect(orderIn(() => 0)).toEqual(orderIn(() => 0.9))
+    // The author's first line does not always come out on top.
+    expect(new Set(orderIn(() => 0).map((order) => order[0])).size).toBeGreaterThan(1)
+    for (const order of orderIn(() => 0))
+      expect([...order].sort()).toEqual(['c0', 'c1', 'c2', 'c3'])
+  })
+
+  it('take a line with nothing said about how it lands', () => {
+    const plain = block({
+      id: 'rp',
+      type: 'role_play',
+      character: 'Leo',
+      turns: [
+        {
+          id: 't1',
+          says: 'Hi!',
+          choices: [
+            { id: 'c1', text: 'Hello.' },
+            { id: 'c2', text: 'Good evening.' },
+          ],
+        },
+      ],
+    })
+
+    expect(plain).toMatchObject({
+      turns: [{ mood: 'calm', choices: [{ mood: 'happy', best: false }, { best: false }] }],
+    })
+  })
+})
+
 describe('hangman', () => {
   it('is practice: the word is on the client and there are no marks', () => {
     expect(answerableUnits(hangman)).toEqual([])

@@ -2,6 +2,7 @@ import {
   blockDraftSchema,
   blockSchema,
   toStudentBlock,
+  worldFor,
   type Block,
   type BlockDraft,
   type MaterialDetail,
@@ -11,6 +12,7 @@ import {
   type StudentMaterialStep,
   type Tables,
 } from '@tp/shared'
+import { dealFor } from '../../lib/deal'
 import type { MaterialRow, MaterialStepRow } from './materials.repository'
 
 /**
@@ -53,7 +55,8 @@ export function toMaterialListItem(row: MaterialRow, viewerId: string): Material
     visibility: row.visibility,
     status: row.status,
     durationMinutes: row.duration_minutes,
-    stepCount: row.material_steps[0]?.count ?? 0,
+    stepCount: row.material_steps.length,
+    world: worldFor({ ...row, steps: row.material_steps }),
     // The official library speaks for the platform rather than for whichever admin
     // happened to type it, so a platform material names no author.
     owner:
@@ -97,7 +100,7 @@ export function toStudentMaterialStep(row: MaterialStepRow): StudentMaterialStep
     id: row.id,
     position: row.position,
     title: row.title,
-    blocks: parseBlocks(row.blocks).map((block) => toStudentBlock(block)),
+    blocks: parseBlocks(row.blocks).map((block) => toStudentBlock(block, dealFor(block.id))),
   }
 }
 

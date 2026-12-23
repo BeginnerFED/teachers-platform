@@ -29,6 +29,7 @@ import { newBlockDraft, uid } from './block-defaults'
 import { BlockEditor } from './block-editor'
 import { BlockFrame, type MoveTarget } from './block-frame'
 import { BlockPalette } from './block-palette'
+import { InlineText } from './inline'
 import type { SaveStatus } from './use-autosave'
 
 const HISTORY_LIMIT = 40
@@ -39,8 +40,10 @@ const TYPING_BURST_MS = 1500
 type Snapshot = { blocks: BlockDraft[]; moved?: { blockId: string; toStepId: string } }
 
 /**
- * One step: its title, its blocks in order, and the palette to add another. What you
- * build here is what a student gets, block for block, top to bottom.
+ * One step, on the lesson's own paper: its title, its blocks in order, and the palette to
+ * add another. What you build here is what a student gets, block for block, top to bottom,
+ * at the width the player draws it. Undo and what has been saved are not part of the
+ * lesson, so they are up on the picture, where the player keeps its own controls.
  *
  * Blocks are dragged by their handle and nowhere else. A pointer that goes down on an
  * input is typing, not dragging, and the distance constraint on the sensor is the second
@@ -197,34 +200,8 @@ export function StepCanvas({
   }
 
   return (
-    // As wide as the player draws a step, and no wider: what is built here at this width
-    // is what the student gets at this width.
-    <div className="flex w-full min-w-0 max-w-3xl flex-col gap-5">
-      {/* On a phone the title has the line to itself and the undo and save state go under
-          it; squeezed onto one line, a failed save left the title about two letters wide. */}
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <input
-          value={step.title ?? ''}
-          onChange={(event) => onChange({ title: event.target.value || null })}
-          placeholder={t.library.editor.stepTitlePlaceholder}
-          aria-label={t.library.editor.stepTitlePlaceholder}
-          maxLength={200}
-          className="hover:bg-muted/50 focus:bg-muted/50 focus:ring-ring/40 -mx-2 min-w-0 flex-1 rounded-lg px-2 py-1 text-lg font-medium tracking-tight outline-none transition-colors focus:ring-2 max-sm:basis-full"
-        />
-
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          disabled={!canUndo}
-          onClick={undo}
-          title={`${t.library.editor.undo} (Ctrl+Z)`}
-          className="text-muted-foreground"
-        >
-          <Undo2Icon className="size-3.5" />
-          {t.library.editor.undo}
-        </Button>
-
+    <div className="flex min-w-0 flex-col gap-5 px-4 pb-8 pt-7 sm:px-5">
+      <div className="absolute right-3 top-[calc(38px-var(--stage-view))] flex items-center gap-1.5">
         <SaveIndicator status={status} t={t} />
         {status === 'failed' ? (
           <Button
@@ -237,7 +214,27 @@ export function StepCanvas({
             {t.editorRecovery.retry}
           </Button>
         ) : null}
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          disabled={!canUndo}
+          onClick={undo}
+          title={`${t.library.editor.undo} (Ctrl+Z)`}
+          className={cn(ON_PICTURE, 'hover:bg-[rgb(8_28_30/0.75)] hover:text-white')}
+        >
+          <Undo2Icon className="size-3.5" />
+          {t.library.editor.undo}
+        </Button>
       </div>
+
+      <InlineText
+        value={step.title ?? ''}
+        onChange={(title) => onChange({ title: title || null })}
+        placeholder={t.library.editor.stepTitlePlaceholder}
+        maxLength={200}
+        className="stage-title @2xl:text-[2.125rem] text-[1.625rem] leading-[1.15] placeholder:font-[650]"
+      />
 
       {status === 'conflict' ? (
         <div className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700 dark:border-red-900 dark:bg-red-950/50 dark:text-red-300">
@@ -273,8 +270,8 @@ export function StepCanvas({
       {blocks.length === 0 ? (
         // The palette is the empty page's only content. A message that says "add a block"
         // above a button that says "add a block" is the same thing said twice.
-        <div className="border-border/60 flex flex-col items-center gap-4 rounded-2xl border border-dashed px-6 py-12 text-center">
-          <p className="text-muted-foreground text-sm">{t.library.editor.emptyCanvas}</p>
+        <div className="border-(--w-line) flex flex-col items-center gap-4 rounded-[26px] border-[1.5px] border-dashed px-6 py-12 text-center">
+          <p className="text-(--w-muted) text-[15px]">{t.library.editor.emptyCanvas}</p>
           <BlockPalette onPick={add} t={t} />
         </div>
       ) : (
@@ -289,9 +286,9 @@ export function StepCanvas({
             items={blocks.map((block) => block.id)}
             strategy={verticalListSortingStrategy}
           >
-            {/* The player's own spacing between blocks, plus a gutter on the left for the
-                drag handle to live in without pushing the content out of line. */}
-            <div className="flex flex-col gap-5 pl-6">
+            {/* The frames stand out by their own padding; between what is in them there is
+                exactly what the player leaves. */}
+            <div className="flex flex-col gap-1">
               {blocks.map((block) => (
                 <SortableBlock
                   key={block.id}
@@ -363,7 +360,7 @@ function SortableBlock({
     <div
       ref={setNodeRef}
       style={{ transform: CSS.Transform.toString(transform), transition }}
-      className={cn(isDragging && 'relative z-10 opacity-80 shadow-lg')}
+      className={cn(isDragging && 'relative z-10 rounded-[32px] opacity-85 shadow-lg')}
     >
       <BlockFrame
         draft={block}
@@ -382,9 +379,9 @@ function SortableBlock({
             aria-label={t.library.editor.dragHandle}
             {...attributes}
             {...listeners}
-            className="text-muted-foreground hover:text-foreground absolute -left-4 top-2.5 cursor-grab touch-none rounded p-1 opacity-0 transition-opacity focus-visible:opacity-100 active:cursor-grabbing group-hover/block:opacity-100 max-sm:opacity-100"
+            className="text-(--w-muted) hover:text-(--w-ink) absolute -left-2.5 top-4 cursor-grab touch-none rounded py-1 opacity-0 transition-opacity focus-visible:opacity-100 active:cursor-grabbing group-hover/block:opacity-100 max-sm:opacity-100"
           >
-            <GripVerticalIcon className="size-4" />
+            <GripVerticalIcon className="size-[18px]" />
           </button>
         }
       >
@@ -407,30 +404,27 @@ function SortableBlock({
  */
 export function StepCanvasSkeleton() {
   return (
-    <div className="flex min-w-0 flex-col gap-4" aria-busy>
-      <div className="flex items-center gap-3">
-        <Skeleton className="h-7 w-56" />
-      </div>
+    <div className="flex min-w-0 flex-col gap-6 px-4 pb-8 pt-7 sm:px-5" aria-busy>
+      <Skeleton className="bg-(--w-soft) h-9 w-64 max-w-full rounded-xl" />
 
-      <div className="flex flex-col gap-3">
+      <div className="flex flex-col gap-5">
         {Array.from({ length: 3 }, (_, index) => (
-          <div key={index} className="rounded-lg border">
-            <div className="flex h-9 items-center gap-2 px-2">
-              <Skeleton className="size-4" />
-              <Skeleton className="h-3 w-20" />
+          <div key={index} className="stage-card on-card flex flex-col gap-4">
+            <div className="flex items-center gap-3">
+              <Skeleton className="bg-(--w-soft) size-[38px] rounded-[13px]" />
+              <Skeleton className="bg-(--w-soft) h-3.5 w-28" />
             </div>
-            <div className="flex flex-col gap-2 px-3 pb-3">
-              <Skeleton className="h-8 w-full" />
-              <Skeleton className="h-8 w-2/3" />
-            </div>
+            <Skeleton className="bg-(--w-soft) h-12 w-full rounded-2xl" />
+            <Skeleton className="bg-(--w-soft) h-12 w-2/3 rounded-2xl" />
           </div>
         ))}
       </div>
-
-      <Skeleton className="h-8 w-28" />
     </div>
   )
 }
+
+/** On the picture nothing can be known about what is behind, so what stands there brings its own dark. */
+const ON_PICTURE = 'h-8 rounded-full bg-[rgb(8_28_30/0.55)] px-3 text-[13px] text-white'
 
 function SaveIndicator({ status, t }: { status: SaveStatus; t: Messages }) {
   if (status === 'idle') return null
@@ -448,8 +442,9 @@ function SaveIndicator({ status, t }: { status: SaveStatus; t: Messages }) {
   return (
     <span
       className={cn(
-        'shrink-0 text-xs tabular-nums transition-colors',
-        status === 'failed' || status === 'conflict' ? 'text-destructive' : 'text-muted-foreground',
+        ON_PICTURE,
+        'flex shrink-0 items-center tabular-nums transition-colors duration-200',
+        (status === 'failed' || status === 'conflict') && 'bg-[#c4321c]',
       )}
       aria-live="polite"
     >

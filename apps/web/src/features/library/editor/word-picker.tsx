@@ -1,6 +1,7 @@
 'use client'
 
 import { cn } from '@/lib/utils'
+import { PenCircle } from '../blocks/games2'
 
 /**
  * A sentence or passage whose words are buttons. The author points at the ones that
@@ -11,35 +12,30 @@ export function WordPicker({
   words,
   selected,
   onToggle,
-  tone = 'primary',
+  mark,
   className,
 }: {
   words: string[]
   selected: number[]
   onToggle: (index: number) => void
-  /** Red for "this one is the mistake", primary for "these are the ones to find". */
-  tone?: 'primary' | 'destructive'
+  /** Circled for "this one is the mistake", marked for "these are the ones to find". */
+  mark: 'circle' | 'marker'
   className?: string
 }) {
   const chosen = new Set(selected)
 
   return (
-    <p className={cn('text-[15px] leading-loose', className)}>
+    <p className={cn('text-lg leading-[2.1]', className)}>
       {words.map((word, index) => (
         <button
           key={index}
           type="button"
+          aria-pressed={chosen.has(index)}
           onClick={() => onToggle(index)}
-          className={cn(
-            'mr-1.5 rounded px-1 transition-colors',
-            chosen.has(index)
-              ? tone === 'destructive'
-                ? 'bg-destructive/10 text-destructive ring-destructive/60 ring-1'
-                : 'bg-primary/15 ring-primary ring-1'
-              : 'hover:bg-muted decoration-dotted underline-offset-4 hover:underline',
-          )}
+          className={cn('stage-tapword mr-[3px]', mark === 'marker' && 'stage-marker')}
         >
           {word}
+          {mark === 'circle' && chosen.has(index) ? <PenCircle /> : null}
         </button>
       ))}
     </p>

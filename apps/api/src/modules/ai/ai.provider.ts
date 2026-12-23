@@ -1,6 +1,7 @@
 import { z, type ZodType } from 'zod'
 import { env } from '../../env'
 import { TooManyRequestsError, UpstreamUnavailableError } from '../../http/errors'
+import { logger } from '../../lib/logger'
 
 export type StructuredGenerationRequest<T> = {
   system: string
@@ -8,6 +9,8 @@ export type StructuredGenerationRequest<T> = {
   schema: ZodType<T>
   temperature?: number
   maxTokens?: number
+  /** How long to wait for it. A whole lesson takes longer to write than a comment. */
+  timeoutMs?: number
   /** Called immediately before control is handed to the remote fetch implementation. */
   onAttempt?: () => void
   /** Called as soon as the provider exposes billable usage, before output validation. */
@@ -165,6 +168,7 @@ export function createCloudflareAiProvider({
       schema,
       temperature = 0.25,
       maxTokens = 6_000,
+      timeoutMs: patience = timeoutMs,
       onAttempt,
       onUsage,
     }: StructuredGenerationRequest<T>): Promise<StructuredGeneration<T>> {
@@ -173,6 +177,7 @@ export function createCloudflareAiProvider({
       const jsonSchema = z.toJSONSchema(schema, { target: 'draft-7' })
       const schemaInstruction = `Return only JSON matching this schema: ${JSON.stringify(jsonSchema)}`
       const url = `https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(accountId)}/ai/run/${modelPath(model)}`
+      const from = performance.now()
       let response: Response
 
       // One logical application request makes one billable provider request. If the model
@@ -198,7 +203,7 @@ export function createCloudflareAiProvider({
               ? { response_format: { type: 'json_schema', json_schema: jsonSchema } }
               : {}),
           }),
-          signal: AbortSignal.timeout(timeoutMs),
+          signal: AbortSignal.timeout(patience),
         })
       } catch (cause) {
         throw new UpstreamUnavailableError('AI provider is not reachable', { cause })
@@ -231,6 +236,7 @@ export function createCloudflareAiProvider({
       }
 
       const neurons = usageNeurons(envelope.data.result)
+      logger.info({ model, neurons, ms: Math.round(performance.now() - from) }, 'AI answered')
 
       // Workers AI may bill a response whose generated content is malformed. Observe
       // usage before parsing so quota reconciliation remains exact on that error path.

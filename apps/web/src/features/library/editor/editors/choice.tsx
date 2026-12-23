@@ -1,9 +1,12 @@
 'use client'
 
 import { Checkbox } from '@/components/ui/checkbox'
-import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
-import { OptionRow } from '../../blocks/choice'
+import { cn } from '@/lib/utils'
+import type { Messages } from '@/messages'
+import { KeyCap, letterOf, optionGrid, OptionRow, TrueOrFalse } from '../../blocks/choice'
 import { ExerciseShell } from '../../blocks/shell'
+import { tileClass } from '../../blocks/types'
+import { hue } from '../../stage/palette'
 import { newId, type EditorProps } from '../block-defaults'
 import { AddRow, RemoveRow } from '../fields'
 import { InlineText, SettingNumber, SettingToggle, Settings } from '../inline'
@@ -11,8 +14,33 @@ import { InlineText, SettingNumber, SettingToggle, Settings } from '../inline'
 /**
  * The blocks whose answer is one of a set the author writes down. Each is the player's
  * own frame with the author's words typed into it: an option is edited on the row the
- * student will tap, and ticking it there is what marks it right.
+ * student will tap, and tapping its letter is what marks it right.
  */
+
+/** An answer's letter, which ticks it: green for right, as it will be when it is marked. */
+function CorrectKey({
+  at,
+  correct,
+  onToggle,
+  t,
+}: {
+  at: number
+  correct: boolean
+  onToggle: () => void
+  t: Messages
+}) {
+  return (
+    <span className="relative shrink-0" title={t.library.editor.fields.correct}>
+      <KeyCap letter={letterOf(at)} tone={correct ? 'correct' : undefined} />
+      <Checkbox
+        checked={correct}
+        onCheckedChange={onToggle}
+        aria-label={`${t.library.editor.fields.correct}: ${letterOf(at)}`}
+        className="absolute inset-0 size-full cursor-pointer rounded-[11px] opacity-0"
+      />
+    </span>
+  )
+}
 
 export function MultipleChoiceEditor({ draft, onChange, t }: EditorProps<'multiple_choice'>) {
   const options = draft.options ?? []
@@ -34,7 +62,7 @@ export function MultipleChoiceEditor({ draft, onChange, t }: EditorProps<'multip
   }
 
   return (
-    <div className="grid gap-2">
+    <div>
       <Settings>
         <SettingToggle
           label={t.library.editor.fields.multiple}
@@ -52,7 +80,9 @@ export function MultipleChoiceEditor({ draft, onChange, t }: EditorProps<'multip
       </Settings>
 
       <ExerciseShell
+        type="multiple_choice"
         label={multiple ? t.library.blocks.selectMany : t.library.blocks.selectOne}
+        hint={correct.length === 0 ? t.library.editor.fields.tickCorrect : undefined}
         prompt={
           <InlineText
             value={draft.prompt ?? ''}
@@ -62,7 +92,7 @@ export function MultipleChoiceEditor({ draft, onChange, t }: EditorProps<'multip
           />
         }
       >
-        <div className="space-y-2">
+        <div className={optionGrid(options.map((option) => option.text))}>
           {options.map((option, index) => {
             const isCorrect = correct.includes(option.id)
 
@@ -70,14 +100,14 @@ export function MultipleChoiceEditor({ draft, onChange, t }: EditorProps<'multip
               <OptionRow
                 key={option.id}
                 checked={isCorrect}
-                tone={undefined}
+                tone={isCorrect ? 'correct' : undefined}
                 onSelect={() => toggleCorrect(option.id)}
                 control={
-                  <Checkbox
-                    checked={isCorrect}
-                    onCheckedChange={() => toggleCorrect(option.id)}
-                    aria-label={t.library.editor.fields.correct}
-                    className="mt-0.5"
+                  <CorrectKey
+                    at={index}
+                    correct={isCorrect}
+                    onToggle={() => toggleCorrect(option.id)}
+                    t={t}
                   />
                 }
               >
@@ -103,22 +133,24 @@ export function MultipleChoiceEditor({ draft, onChange, t }: EditorProps<'multip
               </OptionRow>
             )
           })}
-
-          {options.length < 8 ? (
-            <AddRow onClick={() => onChange({ options: [...options, { id: newId(), text: '' }] })}>
-              {t.library.editor.fields.addOption}
-            </AddRow>
-          ) : null}
         </div>
 
-        {/* Drawn where the player will draw it, under a rule, once the answer is in. */}
-        <div className="mt-4 border-t pt-3">
+        {options.length < 8 ? (
+          <AddRow
+            className="mt-2"
+            onClick={() => onChange({ options: [...options, { id: newId(), text: '' }] })}
+          >
+            {t.library.editor.fields.addOption}
+          </AddRow>
+        ) : null}
+
+        {/* The note the player opens under the answers once they are in. */}
+        <div className="on-glow mt-4 rounded-2xl px-4 py-3 text-[15px] leading-relaxed">
           <InlineText
             value={draft.explanation ?? ''}
             onChange={(explanation) => onChange({ explanation: explanation || undefined })}
             placeholder={t.library.editor.fields.explanation}
             maxLength={1000}
-            className="text-muted-foreground text-sm"
           />
         </div>
       </ExerciseShell>
@@ -134,6 +166,7 @@ export function TrueFalseEditor({ draft, onChange, t }: EditorProps<'true_false'
 
   return (
     <ExerciseShell
+      type="true_false"
       label={t.library.blocks.trueFalse}
       prompt={
         <InlineText
@@ -144,35 +177,30 @@ export function TrueFalseEditor({ draft, onChange, t }: EditorProps<'true_false'
         />
       }
     >
-      <ul className="space-y-2">
+      <ul className="flex flex-col gap-2">
         {statements.map((statement) => (
           <li
             key={statement.id}
-            className="border-border flex flex-wrap items-center justify-between gap-3 rounded-md border p-3 text-sm"
+            className={cn(
+              tileClass(undefined),
+              'flex flex-wrap items-center justify-between gap-x-3 gap-y-2 py-2.5 pl-4 pr-2.5 leading-snug',
+            )}
           >
-            <span className="flex min-w-0 flex-1 items-center gap-1">
+            <span className="min-w-[14ch] flex-1">
               <InlineText
                 value={statement.text}
                 onChange={(text) => set(statement.id, { text })}
                 placeholder={t.library.editor.fields.statements}
                 maxLength={400}
-                className="leading-snug"
               />
             </span>
 
             {/* The same two choices the student gets; here they set which one is right. */}
-            <RadioGroup
-              value={statement.isTrue ? 'true' : 'false'}
-              onValueChange={(next) => set(statement.id, { isTrue: next === 'true' })}
-              className="flex shrink-0 gap-4"
-            >
-              {(['true', 'false'] as const).map((option) => (
-                <label key={option} className="flex cursor-pointer items-center gap-1.5 text-xs">
-                  <RadioGroupItem value={option} />
-                  {option === 'true' ? t.library.blocks.isTrue : t.library.blocks.isFalse}
-                </label>
-              ))}
-            </RadioGroup>
+            <TrueOrFalse
+              value={statement.isTrue}
+              onChange={(isTrue) => set(statement.id, { isTrue })}
+              t={t}
+            />
 
             <RemoveRow
               label={t.library.editor.fields.remove}
@@ -206,7 +234,7 @@ export function QuizGameEditor({ draft, onChange, t }: EditorProps<'quiz_game'>)
     onChange({ questions: questions.map((q) => (q.id === id ? { ...q, ...patch } : q)) })
 
   return (
-    <div className="grid gap-2">
+    <div>
       <Settings>
         <SettingNumber
           label={t.library.editor.fields.secondsPerQuestion}
@@ -218,7 +246,13 @@ export function QuizGameEditor({ draft, onChange, t }: EditorProps<'quiz_game'>)
       </Settings>
 
       <ExerciseShell
+        type="quiz_game"
         label={t.library.blocks.quiz}
+        hint={
+          questions.some((question) => !question.correctId)
+            ? t.library.editor.fields.tickCorrect
+            : undefined
+        }
         prompt={
           <InlineText
             value={draft.prompt ?? ''}
@@ -228,12 +262,12 @@ export function QuizGameEditor({ draft, onChange, t }: EditorProps<'quiz_game'>)
           />
         }
       >
-        {/* The questions as the player lists them afterwards, one card each. */}
-        <ul className="space-y-2">
+        {/* Every board of the game, one under another; the student gets them one by one. */}
+        <ol className="flex flex-col gap-8">
           {questions.map((question, index) => (
-            <li key={question.id} className="border-border rounded-md border p-3 text-sm">
-              <div className="flex items-start gap-2">
-                <span className="text-muted-foreground mt-0.5 w-5 shrink-0 text-xs tabular-nums">
+            <li key={question.id}>
+              <div className="stage-type @2xl:text-[1.375rem] mb-4 flex items-start gap-3 text-lg font-semibold leading-snug">
+                <span className="text-(--s-muted) tabular-nums" aria-hidden>
                   {index + 1}
                 </span>
                 <InlineText
@@ -241,7 +275,6 @@ export function QuizGameEditor({ draft, onChange, t }: EditorProps<'quiz_game'>)
                   onChange={(prompt) => setQuestion(question.id, { prompt })}
                   placeholder={t.library.editor.fields.question}
                   maxLength={300}
-                  className="font-medium"
                 />
                 <RemoveRow
                   label={t.library.editor.fields.remove}
@@ -252,31 +285,24 @@ export function QuizGameEditor({ draft, onChange, t }: EditorProps<'quiz_game'>)
                 />
               </div>
 
-              <div className="mt-2 grid gap-2 pl-7 sm:grid-cols-2">
-                {question.options.map((option) => (
-                  <OptionRow
-                    key={option.id}
-                    checked={question.correctId === option.id}
-                    tone={undefined}
-                    onSelect={() =>
-                      setQuestion(question.id, {
-                        correctId: question.correctId === option.id ? '' : option.id,
-                      })
-                    }
-                    control={
-                      <Checkbox
-                        checked={question.correctId === option.id}
-                        onCheckedChange={() =>
-                          setQuestion(question.id, {
-                            correctId: question.correctId === option.id ? '' : option.id,
-                          })
+              <div className="@lg:grid-cols-2 grid gap-3">
+                {question.options.map((option, at) => {
+                  const right = question.correctId === option.id
+
+                  return (
+                    <div
+                      key={option.id}
+                      style={hue(at)}
+                      className={cn('stage-answer cursor-auto', right && 'is-correct')}
+                    >
+                      <CorrectKey
+                        at={at}
+                        correct={right}
+                        onToggle={() =>
+                          setQuestion(question.id, { correctId: right ? '' : option.id })
                         }
-                        aria-label={t.library.editor.fields.correct}
-                        className="mt-0.5"
+                        t={t}
                       />
-                    }
-                  >
-                    <span className="flex items-center gap-1">
                       <InlineText
                         value={option.text}
                         onChange={(text) =>
@@ -288,7 +314,6 @@ export function QuizGameEditor({ draft, onChange, t }: EditorProps<'quiz_game'>)
                         }
                         placeholder={t.library.editor.fields.option}
                         maxLength={300}
-                        className="leading-snug"
                       />
                       <RemoveRow
                         label={t.library.editor.fields.remove}
@@ -296,33 +321,34 @@ export function QuizGameEditor({ draft, onChange, t }: EditorProps<'quiz_game'>)
                         onClick={() =>
                           setQuestion(question.id, {
                             options: question.options.filter((o) => o.id !== option.id),
-                            correctId: question.correctId === option.id ? '' : question.correctId,
+                            correctId: right ? '' : question.correctId,
                           })
                         }
                       />
-                    </span>
-                  </OptionRow>
-                ))}
-
-                {question.options.length < 4 ? (
-                  <AddRow
-                    onClick={() =>
-                      setQuestion(question.id, {
-                        options: [...question.options, { id: newId(), text: '' }],
-                      })
-                    }
-                  >
-                    {t.library.editor.fields.addOption}
-                  </AddRow>
-                ) : null}
+                    </div>
+                  )
+                })}
               </div>
+
+              {question.options.length < 4 ? (
+                <AddRow
+                  className="mt-3"
+                  onClick={() =>
+                    setQuestion(question.id, {
+                      options: [...question.options, { id: newId(), text: '' }],
+                    })
+                  }
+                >
+                  {t.library.editor.fields.addOption}
+                </AddRow>
+              ) : null}
             </li>
           ))}
-        </ul>
+        </ol>
 
         {questions.length < 20 ? (
           <AddRow
-            className="mt-2"
+            className="mt-4"
             onClick={() =>
               onChange({
                 questions: [

@@ -259,6 +259,13 @@ const idsOf = (list: readonly { id: string }[]) => list.map((item) => item.id)
 const gapIdsOf = (segments: readonly ({ kind: 'text' } | { kind: 'gap'; id: string })[]) =>
   segments.flatMap((segment) => (segment.kind === 'gap' ? [segment.id] : []))
 const LETTERS = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ']
+/** What was said at each turn of a scene, from its first: one of the lines on offer there. */
+const saidIn =
+  (turns: readonly { choices: readonly { id: string }[] }[]): Fits =>
+  (value) =>
+    Array.isArray(value) &&
+    value.length <= turns.length &&
+    value.every((pick, at) => turns[at]?.choices.some((choice) => choice.id === pick) ?? false)
 
 /** The state each small machine keeps, by the keys its player sets. */
 function uiShape(block: Block | StudentBlock): LiveShape | null {
@@ -281,6 +288,16 @@ function uiShape(block: Block | StudentBlock): LiveShape | null {
       return timedGame(block.items.length)
     case 'hangman':
       return machine({ guessed: drawnFrom(LETTERS) })
+    case 'role_play':
+      return machine({
+        started: isFlag,
+        // The turn being played, one past the last once the scene is over.
+        turn: below(block.turns.length + 1),
+        picks: saidIn(block.turns),
+      })
+    case 'wheel':
+      // What it has stopped at, in the order it did. The last of them is where it stands.
+      return machine({ asked: drawnFrom(idsOf(block.items)) })
     case 'audio':
       return machine({ transcript: isFlag })
     default:
@@ -339,6 +356,8 @@ function answerShape(block: Block | StudentBlock): LiveShape | null {
     case 'flashcards':
     case 'memory_match':
     case 'hangman':
+    case 'role_play':
+    case 'wheel':
     case 'reading':
     case 'heading':
     case 'text':

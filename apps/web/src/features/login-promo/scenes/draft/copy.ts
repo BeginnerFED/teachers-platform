@@ -1,3 +1,4 @@
+import { counted } from '@/lib/format'
 import type { Messages } from '@/messages'
 import { FIRST_STEP } from './data'
 
@@ -33,7 +34,7 @@ export function pickDraftCopy(t: Messages) {
     previewTitle: ai.previewTitle,
     previewDescription: ai.previewDescription,
     /** The open step's sub-line, written the way the dialog writes it. */
-    stepSummary: `${FIRST_STEP.blocks.length} ${ai.blocks} · ${kinds.join(', ')}`,
+    stepSummary: `${counted(FIRST_STEP.blocks.length, t.library.units.blocks, t.common.pickerLocale)} · ${kinds.join(', ')}`,
     multipleChoice: names.multiple_choice,
     callout: names.callout,
     correct: t.library.editor.fields.correct,

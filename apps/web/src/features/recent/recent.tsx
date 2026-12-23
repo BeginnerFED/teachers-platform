@@ -40,6 +40,12 @@ const AccountContext = createContext<string | null>(null)
 
 const keyFor = (account: string) => `tp.recent.${account}`
 
+/**
+ * The row an address belongs to. A lesson being played is still that lesson, so opening it
+ * and then playing it is one row under its title, not two.
+ */
+export const rowFor = (pathname: string) => pathname.replace(/^(\/library\/[^/]+)\/play$/, '$1')
+
 // What was last read from storage, so that a render is handed the same array until
 // something actually changes — `useSyncExternalStore` asks for it on every render.
 const held = new Map<string, RecentPage[]>()
@@ -73,7 +79,10 @@ function read(key: string): RecentPage[] {
     const raw = window.localStorage.getItem(key)
     const parsed: unknown = raw ? JSON.parse(raw) : []
     if (Array.isArray(parsed)) {
-      const kept = parsed.filter(isPage).slice(0, KEPT)
+      const kept = parsed
+        .filter(isPage)
+        .filter((page) => rowFor(page.href) === page.href)
+        .slice(0, KEPT)
       if (kept.length > 0) pages = kept
     }
   } catch {
@@ -217,7 +226,7 @@ export function Visited({ kind, title }: { kind: RecentKind; title: string }) {
   useEffect(() => {
     if (!account || title.length === 0) return
 
-    remember(keyFor(account), { href: pathname, title, kind, at: Date.now() })
+    remember(keyFor(account), { href: rowFor(pathname), title, kind, at: Date.now() })
   }, [account, pathname, kind, title])
 
   return null
@@ -232,7 +241,7 @@ export function Forget() {
   const pathname = usePathname()
 
   useEffect(() => {
-    if (account) forget(keyFor(account), pathname)
+    if (account) forget(keyFor(account), rowFor(pathname))
   }, [account, pathname])
 
   return null
@@ -253,9 +262,10 @@ export function RecordPage({ t }: { t: Messages }) {
     if (!account) return
     if (NOT_WORTH_IT.some((leave) => pathname.startsWith(leave))) return
 
+    const href = rowFor(pathname)
     remember(
       keyFor(account),
-      { href: pathname, title: pageNameFor(pathname, t), kind: 'page', at: Date.now() },
+      { href, title: pageNameFor(href, t), kind: 'page', at: Date.now() },
       { weak: true },
     )
   }, [account, pathname, t])
